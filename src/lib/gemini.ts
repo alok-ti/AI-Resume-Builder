@@ -1,4 +1,15 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import {
+  generateCareerRoadmap,
+  analyzeSkillGap as analyzeCoachSkillGap,
+  generateLearningRecommendations,
+  generateWeeklyGoals,
+  generateActionPlan,
+  generateInterviewPreparation,
+  generateStarAnswers,
+  generateSalaryGuidance,
+  generateCareerTransitionPlan
+} from './aiCareerCoach';
 
 const apiKey = process.env.GEMINI_API_KEY || '';
 const genAI = new GoogleGenerativeAI(apiKey);
@@ -1670,298 +1681,31 @@ export async function generateCareerAssistantContent(
 ): Promise<any> {
   const { targetRole = 'Senior Engineer', jobDescription = '', input = '' } = options;
 
-  if (!apiKey) {
-    console.warn(`GEMINI_API_KEY is not configured. Running in Mock Mode for career assistant type: ${type}`);
-    const name = resumeData?.personalInfo?.fullName || 'Candidate';
-    const currentTitle = resumeData?.personalInfo?.title || 'Professional';
-
-    switch (type) {
-      case 'skill-gap':
-        return {
-          score: 68,
-          gaps: [
-            { skill: 'System Design & Architecture', category: 'technical', impact: 'high', reasoning: 'Target role requires designing scalable distributed microservices, whereas current resume focuses primarily on frontend development.' },
-            { skill: 'Cloud infrastructure (AWS/Terraform)', category: 'technical', impact: 'high', reasoning: 'Job description highlights deployment ownership. Resume lacks cloud computing tools.' },
-            { skill: 'Cross-functional Team Mentorship', category: 'soft', impact: 'medium', reasoning: 'Target title implies leadership, but resume bullet points lack direct mentoring experience.' },
-            { skill: 'System Integration Testing', category: 'technical', impact: 'low', reasoning: 'Missing concrete references to integration test pipelines.' }
-          ]
-        };
-      case 'roadmap':
-        return {
-          roadmap: [
-            { phase: 'Month 1 - 3: Foundation', goal: 'Build solid backend & system design skills', tasks: ['Complete a comprehensive course on System Design and Distributed Systems.', 'Shadow lead backend developers during architectural reviews.', 'Contribute to system design documentation for upcoming features.'] },
-            { phase: 'Month 3 - 6: Practical Ownership', goal: 'Own minor architectural migrations', tasks: ['Lead the migration of a single service database or helper module.', 'Earn AWS Certified Solutions Architect credential.', 'Proactively initiate and conduct code reviews for the team.'] },
-            { phase: 'Month 6 - 12: Leadership Shift', goal: 'Establish tech leadership presence', tasks: ['Spearhead a major platform refactoring project involving distributed messaging (Kafka/RabbitMQ).', 'Mentor 2 junior engineers or interns during core sprints.', 'Present tech architectures to senior product leadership.'] }
-          ]
-        };
-      case 'goals':
-        return {
-          goals: [
-            { task: 'Refactor one codebase module to use a cleaner architectural pattern.', completed: false },
-            { task: 'Draw a high-level system design diagram for a distributed chat app.', completed: false },
-            { task: 'Study Kafka vs RabbitMQ message broker design trade-offs.', completed: false },
-            { task: 'Review 3 team pull requests, offering detailed constructive feedback.', completed: false },
-            { task: 'Schedule a 1-on-1 with a Staff Engineer to ask about system scaling.', completed: false }
-          ]
-        };
-      case 'learning':
-        return {
-          recommendations: [
-            { topic: 'System Design', type: 'Course', name: 'Designing Data-Intensive Applications (Book) & Pragmatic System Design', platform: 'O\'Reilly / Educative' },
-            { topic: 'Cloud Deployments', type: 'Certification', name: 'AWS Certified Cloud Practitioner & Developer Associate', platform: 'Amazon Web Services' },
-            { topic: 'Infrastructure as Code', type: 'Tool', name: 'Terraform & Docker orchestration fundamentals', platform: 'HashiCorp / Coursera' },
-            { topic: 'Leadership', type: 'Book', name: 'The Staff Engineer\'s Path by Tanya Reilly', platform: 'Bookstore' }
-          ]
-        };
-      case 'action-plan':
-        return {
-          plan30: ['Perform a skills audit on cloud platforms and configure a multi-stage Dockerized CI/CD pipeline locally.', 'Read the first 5 chapters of Designing Data-Intensive Applications.', 'Analyze target job listings to document the top 5 requested tech tools.'],
-          plan60: ['Engage in a backend-focused project at work or write a high-fidelity open-source service.', 'Study database caching patterns (Redis/Memcached) and query optimization strategies.', 'Initiate system architecture peer reviews within your engineering team.'],
-          plan90: ['Actively mentor a junior teammate or lead a complex system design sprint.', 'Publish a technical write-up or present a brown-bag system architecture session.', 'Request feedback on promotion parameters from engineering directors.']
-        };
-      case 'salary':
-        return {
-          min: 120000,
-          median: 155000,
-          max: 185000,
-          currency: 'USD',
-          topSkills: ['System Architecture', 'AWS/GCP Cloud', 'Kubernetes/Docker', 'Database Optimization (PostgreSQL Sharding)', 'Go/Rust development'],
-          tips: [
-            'Highlight metrics (dollars saved, latency reduced) to anchor negotiations in business value.',
-            'Always negotiate base salary rather than relying entirely on non-guaranteed bonuses.',
-            'Reference sector benchmarks (Levels.fyi, Glassdoor) for equivalent seniority levels.'
-          ]
-        };
-      case 'promotion':
-        return {
-          readiness: 72,
-          strengths: [
-            `Strong domain expertise as a ${currentTitle}.`,
-            'High-quality, clean codebase contributions.',
-            'Proven execution consistency in feature delivery.'
-          ],
-          blockers: [
-            'Lacks visibility in system design decision-making panels.',
-            'Needs to demonstrate proactive architectural foresight rather than just task execution.',
-            'Requires more clear evidence of technical coaching and mentorship.'
-          ]
-        };
-      case 'transition':
-        return {
-          advice: [
-            `Reframe your resume title to highlight transferable engineering capabilities rather than specific sub-technologies.`,
-            `Develop and deploy 2 high-impact fullstack or system services to illustrate versatility beyond ${currentTitle} boundaries.`,
-            `Participate in cross-functional working groups to learn systems architecture, data pipeline operations, or site reliability engineering workflows.`
-          ],
-          strategy: 'Focus on highlighting system scalability, API integration metrics, and databases on your resume. De-emphasize niche frontend/UI-only bullet points to capture backend recruiters interest.'
-        };
-      case 'star':
-        return {
-          situation: 'Our service was experiencing a high volume of concurrent users which caused the page rendering to slow down and block transactions.',
-          task: 'My responsibility was to optimize the database query latency and caching mechanisms to handle high concurrency during flash sales.',
-          action: 'I refactored the legacy queries to implement indexed sub-joins, and added a Redis database caching layer with an eviction policy for hot catalog items.',
-          result: 'Reduced catalog page response times by 40% and successfully supported a peak load of 15,000 concurrent active users with zero downtime.',
-          optimizedBullet: 'Refactored legacy catalog queries with database indexing and a Redis caching layer, reducing page load times by 40% and supporting peak loads of 15k concurrent users.'
-        };
-      case 'mock-interview-evaluation':
-        return {
-          score: 82,
-          feedback: 'Great job! Your answers show strong technical vocabulary and you naturally structure your experience around database indexing and scalability constraints. To improve further, make sure to clearly quantify the exact business results (e.g. % faster, resources saved) at the end of each story.',
-          starCritique: 'The Situation and Actions were described perfectly. Emphasize the Result section more by linking query optimization directly to server cost savings or transactional conversions.'
-        };
-      case 'mock-questions':
-        return {
-          questions: [
-            `Based on your resume and target role of ${targetRole}, how do you handle scaling databases when query volume spikes?`,
-            `Tell me about a time you had to optimize page load latency or system performance. What was your strategy?`,
-            `How do you prioritize learning new tools vs using standard frameworks when deadlines are tight?`
-          ]
-        };
-      default:
-        return { message: 'Action completed successfully.' };
-    }
-  }
-
-  const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-  let systemInstructions = '';
-
   switch (type) {
-    case 'mock-questions':
-      systemInstructions = `
-        Generate exactly 3 customized interview questions for the candidate based on their resume and the target role: "${targetRole}".
-        The questions should challenge their specific experience, technical skills, and behavioral traits suitable for the level.
-        Return a JSON object containing:
-        {
-          "questions": ["Question 1", "Question 2", "Question 3"]
-        }
-      `;
-      break;
     case 'skill-gap':
-      systemInstructions = `
-        Compare the candidate's resume against the target role: "${targetRole}" and job description: "${jobDescription}".
-        Identify the skill and experience gaps the candidate needs to fill.
-        Return a JSON object containing:
-        {
-          "score": 65, // estimated percentage match
-          "gaps": [
-            {
-              "skill": "Skill Name",
-              "category": "technical" or "soft",
-              "impact": "high" or "medium" or "low",
-              "reasoning": "Reason why it is a gap based on resume vs target role"
-            }
-          ]
-        }
-      `;
-      break;
+      return analyzeCoachSkillGap(resumeData, jobDescription, targetRole);
     case 'roadmap':
-      systemInstructions = `
-        Build a customized, actionable career roadmap for the candidate to transition from their current resume profile to the target role: "${targetRole}".
-        Provide specific milestones for Month 1-3, Month 3-6, and Month 6-12.
-        Return a JSON object containing:
-        {
-          "roadmap": [
-            {
-              "phase": "Milestone Phase Name",
-              "goal": "Overall goal for this phase",
-              "tasks": ["Specific action item 1", "Specific action item 2"]
-            }
-          ]
-        }
-      `;
-      break;
+      return generateCareerRoadmap(resumeData, targetRole);
     case 'goals':
-      systemInstructions = `
-        Based on the candidate's current resume and target role: "${targetRole}", generate exactly 5 actionable weekly goals for this week to improve skills, prepare for interviews, or optimize their portfolio.
-        Return a JSON object containing:
-        {
-          "goals": [
-            {
-              "task": "Task description statement",
-              "completed": false
-            }
-          ]
-        }
-      `;
-      break;
+      return generateWeeklyGoals(resumeData, targetRole);
     case 'learning':
-      systemInstructions = `
-        Suggest specific learning recommendations to bridge the gap between the candidate's current profile and the target role: "${targetRole}".
-        Include online courses, books, key tools, and certifications.
-        Return a JSON object containing:
-        {
-          "recommendations": [
-            {
-              "topic": "Skill topic",
-              "type": "Course" or "Book" or "Certification" or "Tool",
-              "name": "Title of course/book/cert/tool",
-              "platform": "Platform or publisher name (e.g. Coursera, AWS, O'Reilly)"
-            }
-          ]
-        }
-      `;
-      break;
+      return generateLearningRecommendations(resumeData, targetRole);
     case 'action-plan':
-      systemInstructions = `
-        Generate a personalized 30-60-90 day readiness plan for the candidate to successfully prepare for the target role: "${targetRole}".
-        Provide 3 specific tasks for each 30-day block.
-        Return a JSON object containing:
-        {
-          "plan30": ["task 1", "task 2", "task 3"],
-          "plan60": ["task 1", "task 2", "task 3"],
-          "plan90": ["task 1", "task 2", "task 3"]
-        }
-      `;
-      break;
+      return generateActionPlan(resumeData, targetRole);
     case 'salary':
-      systemInstructions = `
-        Provide salary guidance benchmarks for the target role: "${targetRole}".
-        Auto-detect target location or default to USD/US averages.
-        Return a JSON object containing:
-        {
-          "min": 110000,
-          "median": 140000,
-          "max": 175000,
-          "currency": "USD" or match candidate location,
-          "topSkills": ["High-paying skill 1", "High-paying skill 2"],
-          "tips": ["Negotiation tip 1", "Negotiation tip 2"]
-        }
-      `;
-      break;
+      return generateSalaryGuidance(targetRole, resumeData);
     case 'promotion':
-      systemInstructions = `
-        Analyze the candidate's resume for promotion readiness to a senior or target level: "${targetRole}".
-        Estimate a readiness score (out of 100).
-        Return a JSON object containing:
-        {
-          "readiness": 75,
-          "strengths": ["Strength 1 proving readiness", "Strength 2"],
-          "blockers": ["Blocker/Gap to solve 1", "Blocker 2"]
-        }
-      `;
-      break;
+      return generateCareerTransitionPlan(resumeData, targetRole, { type: 'promotion' });
     case 'transition':
-      systemInstructions = `
-        Provide strategic transition advice for pivoting from the candidate's current title to: "${targetRole}".
-        Include key transferrable skills and repositioning strategy.
-        Return a JSON object containing:
-        {
-          "advice": ["Transition advice 1", "Transition advice 2"],
-          "strategy": "Core resume rebranding advice"
-        }
-      `;
-      break;
+      return generateCareerTransitionPlan(resumeData, targetRole, { type: 'transition' });
     case 'star':
-      systemInstructions = `
-        Take the user's raw experience bullet point or text: "${input}".
-        Break it down into Situation, Task, Action, and Result, and generate a polished, optimized single STAR bullet point.
-        Return a JSON object containing:
-        {
-          "situation": "Situation description...",
-          "task": "Task description...",
-          "action": "Action taken...",
-          "result": "Result achieved...",
-          "optimizedBullet": "Unified optimized bullet point"
-        }
-      `;
-      break;
+      return generateStarAnswers(input, resumeData);
     case 'mock-interview-evaluation':
-      systemInstructions = `
-        Evaluate the user's answers to the mock interview questions.
-        The questions and user's answers are provided as: "${input}".
-        Provide a performance rating (out of 100), key constructive feedback, and advice on how to improve STAR delivery.
-        Return a JSON object containing:
-        {
-          "score": 85,
-          "feedback": "Overall performance feedback...",
-          "starCritique": "Critique focusing on Situation, Task, Action, and Result details..."
-        }
-      `;
-      break;
+      return generateInterviewPreparation(resumeData, targetRole, { type: 'evaluation', input });
+    case 'mock-questions':
+      return generateInterviewPreparation(resumeData, targetRole, { type: 'questions' });
     default:
-      systemInstructions = `Analyze the resume data and return a JSON status object.`;
-  }
-
-  const prompt = `
-    You are an expert career strategy planner and hiring consultant.
-    Analyze the candidate's resume data:
-    ${JSON.stringify(resumeData, null, 2)}
-
-    Output requirements:
-    ${systemInstructions}
-
-    Constraints:
-    - Return ONLY the raw JSON string. Do not wrap in markdown code blocks.
-  `;
-
-  try {
-    const result = await model.generateContent(prompt);
-    const outputText = result.response.text().trim();
-    const cleanJson = outputText.replace(/^```json\s*/i, '').replace(/```$/, '').trim();
-    return JSON.parse(cleanJson);
-  } catch (err) {
-    console.error(`Failed to generate career assistant content for type: ${type}`, err);
-    throw err;
+      return { message: 'Action completed successfully.' };
   }
 }
 
@@ -2265,7 +2009,6 @@ Rules:
     return JSON.parse(cleanJson) as SkillGapResult;
   } catch (err) {
     console.error('analyzeSkillGap: Failed to parse Gemini JSON output:', err, outputText);
-    // Return a minimal fallback so UI doesn't crash
     return {
       keywordMatchPercentage: 50,
       confidenceScore: 60,
@@ -2282,3 +2025,511 @@ Rules:
   }
 }
 
+// ============================================================================
+// CAREER GAP ADVISOR
+// ============================================================================
+
+export interface GapPeriod {
+  startDate: string;
+  endDate: string;
+  durationMonths: number;
+  label: string;
+  coveredByEducation: boolean;
+}
+
+export interface CareerGapDetectionResult {
+  hasGaps: boolean;
+  gaps: GapPeriod[];
+  timelineEntries: Array<{
+    type: 'experience' | 'education';
+    title: string;
+    organization: string;
+    startDate: string;
+    endDate: string;
+    isCurrent: boolean;
+  }>;
+}
+
+export interface GapFollowUpQuestion {
+  id: string;
+  question: string;
+  inputType: 'radio' | 'multiselect' | 'text';
+  options?: string[];
+  optional: boolean;
+}
+
+export interface GapFramingOption {
+  type: string;
+  title: string;
+  icon: string;
+  description: string;
+  advantages: string[];
+  followUpQuestions: GapFollowUpQuestion[];
+}
+
+export interface GapDraftOutput {
+  professionalSummaryVersion: string;
+  experienceEntryVersion: string;
+  linkedinAboutVersion: string;
+  interviewExplanationVersion: string;
+  coverLetterVersion: string;
+  shortAtsVersion: string;
+  confidenceScore: number;
+  readabilityScore: number;
+  atsFriendlinessScore: number;
+}
+
+export interface GapFramingResult {
+  selectedFraming: GapFramingOption;
+  draft: GapDraftOutput;
+}
+
+/**
+ * Career Gap Detection
+ * Pure client-side date math — no API call needed.
+ * Parses work experience & education dates, detects intervals > 3 months,
+ * overlays education coverage to suppress false positives.
+ */
+export async function analyzeCareerGap(
+  workExperience: any[],
+  education: any[]
+): Promise<CareerGapDetectionResult> {
+  const parseDate = (dateStr: string, fallback: 'start' | 'end'): string => {
+    if (!dateStr || dateStr.trim() === '') return fallback === 'start' ? '1970-01' : '2099-01';
+    const cleaned = dateStr.trim();
+    if (/^\d{4}-\d{2}$/.test(cleaned)) return cleaned;
+    const mmyyyy = cleaned.match(/^(\d{1,2})[\/\-](\d{4})$/);
+    if (mmyyyy) return `${mmyyyy[2]}-${mmyyyy[1].padStart(2, '0')}`;
+    const yyyy = cleaned.match(/^(\d{4})$/);
+    if (yyyy) return fallback === 'start' ? `${yyyy[1]}-01` : `${yyyy[1]}-12`;
+    const monthMap: Record<string, string> = {
+      jan:'01',feb:'02',mar:'03',apr:'04',may:'05',jun:'06',
+      jul:'07',aug:'08',sep:'09',oct:'10',nov:'11',dec:'12'
+    };
+    const monthYear = cleaned.match(/([a-zA-Z]+)\s*(\d{4})/);
+    if (monthYear) {
+      const m = monthMap[monthYear[1].toLowerCase().slice(0,3)] || '01';
+      return `${monthYear[2]}-${m}`;
+    }
+    return fallback === 'start' ? '1970-01' : '2099-01';
+  };
+
+  const toMonths = (iso: string): number => {
+    const parts = iso.split('-');
+    const y = parseInt(parts[0]) || 1970;
+    const m = parseInt(parts[1]) || 1;
+    return y * 12 + m;
+  };
+
+  const formatLabel = (start: string, end: string, isCurrent: boolean): string => {
+    const monthNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const fmt = (iso: string) => {
+      const parts = iso.split('-');
+      const mIdx = (parseInt(parts[1]) || 1) - 1;
+      return `${monthNames[mIdx] || ''} ${parts[0]}`;
+    };
+    return `${fmt(start)} \u2013 ${isCurrent ? 'Present' : fmt(end)}`;
+  };
+
+  const now = new Date();
+  const nowIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+  type Interval = {
+    start: string; end: string; startM: number; endM: number;
+    isCurrent: boolean; type: 'experience' | 'education';
+    title: string; org: string;
+  };
+
+  const intervals: Interval[] = [];
+
+  (workExperience || []).forEach((exp: any) => {
+    const start = parseDate(exp.startDate || '', 'start');
+    if (start === '1970-01') return;
+    const isCurrent = !!exp.current;
+    const end = isCurrent ? nowIso : parseDate(exp.endDate || '', 'end');
+    intervals.push({
+      start, end,
+      startM: toMonths(start), endM: toMonths(end),
+      isCurrent, type: 'experience',
+      title: exp.position || 'Position',
+      org: exp.company || 'Company'
+    });
+  });
+
+  (education || []).forEach((edu: any) => {
+    const start = parseDate(edu.startDate || '', 'start');
+    if (start === '1970-01') return;
+    const isCurrent = !!edu.current;
+    const end = isCurrent ? nowIso : parseDate(edu.endDate || '', 'end');
+    intervals.push({
+      start, end,
+      startM: toMonths(start), endM: toMonths(end),
+      isCurrent, type: 'education',
+      title: edu.degree || 'Education',
+      org: edu.school || 'Institution'
+    });
+  });
+
+  intervals.sort((a, b) => a.startM - b.startM);
+
+  if (intervals.length === 0) {
+    return { hasGaps: false, gaps: [], timelineEntries: [] };
+  }
+
+  const educationCoverage = new Set<number>();
+  intervals.filter(i => i.type === 'education').forEach(i => {
+    for (let m = i.startM; m <= i.endM; m++) educationCoverage.add(m);
+  });
+
+  const expIntervals = intervals.filter(i => i.type === 'experience');
+  const gaps: GapPeriod[] = [];
+
+  // Merge overlapping experience intervals first
+  const merged: Array<{ startM: number; endM: number; isCurrent: boolean }> = [];
+  expIntervals.forEach(iv => {
+    if (merged.length === 0 || iv.startM > merged[merged.length - 1].endM + 1) {
+      merged.push({ startM: iv.startM, endM: iv.endM, isCurrent: iv.isCurrent });
+    } else {
+      const last = merged[merged.length - 1];
+      last.endM = Math.max(last.endM, iv.endM);
+      last.isCurrent = last.isCurrent || iv.isCurrent;
+    }
+  });
+
+  for (let i = 0; i < merged.length - 1; i++) {
+    const curr = merged[i];
+    const next = merged[i + 1];
+    const gapStartM = curr.endM + 1;
+    const gapEndM = next.startM - 1;
+    const totalMonths = gapEndM - gapStartM + 1;
+    if (totalMonths > 3) {
+      const coveredMonths = Array.from({ length: totalMonths }, (_, k) => gapStartM + k)
+        .filter(m => educationCoverage.has(m)).length;
+      const coveredByEducation = coveredMonths >= totalMonths * 0.8;
+      const gapStartY = Math.floor(gapStartM / 12);
+      const gapStartMo = gapStartM % 12 || 12;
+      const gapEndY = Math.floor(gapEndM / 12);
+      const gapEndMo = gapEndM % 12 || 12;
+      const gapStart = `${gapStartY}-${String(gapStartMo).padStart(2,'0')}`;
+      const gapEnd = `${gapEndY}-${String(gapEndMo).padStart(2,'0')}`;
+      gaps.push({ startDate: gapStart, endDate: gapEnd, durationMonths: totalMonths, label: formatLabel(gapStart, gapEnd, false), coveredByEducation });
+    }
+  }
+
+  // Also flag if most recent experience ended > 6 months ago
+  if (merged.length > 0) {
+    const latest = merged[merged.length - 1];
+    if (!latest.isCurrent) {
+      const monthsSince = toMonths(nowIso) - latest.endM;
+      if (monthsSince > 6) {
+        const gapStartM = latest.endM + 1;
+        const gapStartY = Math.floor(gapStartM / 12);
+        const gapStartMo = gapStartM % 12 || 12;
+        const gapStart = `${gapStartY}-${String(gapStartMo).padStart(2,'0')}`;
+        gaps.push({
+          startDate: gapStart, endDate: nowIso,
+          durationMonths: monthsSince,
+          label: formatLabel(gapStart, nowIso, true),
+          coveredByEducation: false
+        });
+      }
+    }
+  }
+
+  const significantGaps = gaps.filter(g => !g.coveredByEducation);
+  const timelineEntries = intervals.map(i => ({
+    type: i.type, title: i.title, organization: i.org,
+    startDate: i.start, endDate: i.end, isCurrent: i.isCurrent
+  }));
+
+  return { hasGaps: significantGaps.length > 0, gaps: significantGaps, timelineEntries };
+}
+
+// All 20 framing category definitions (exported for use in the component)
+export const GAP_FRAMING_OPTIONS: GapFramingOption[] = [
+  {
+    type: 'sabbatical', title: 'Career Sabbatical', icon: '🏖️',
+    description: 'An intentional break for rest, reflection, travel, or personal growth.',
+    advantages: ['Shows intentional career planning', 'Demonstrates self-awareness', 'Well-regarded at senior levels'],
+    followUpQuestions: [
+      { id: 'activities', question: 'What did you focus on during this time?', inputType: 'multiselect', options: ['Rest & Recovery', 'Travel', 'Reflection & Planning', 'Volunteering', 'Reading & Research'], optional: false },
+      { id: 'learning', question: 'Did you complete any courses or self-study?', inputType: 'text', optional: true },
+      { id: 'outcome', question: 'What did you return with — new perspectives, clarity, or skills?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'skill-development', title: 'Skill Development', icon: '📚',
+    description: 'Dedicated time to learning, upskilling, and professional development.',
+    advantages: ['Directly addresses skills-first mindset', 'Shows proactive growth', 'ATS-friendly if course names included'],
+    followUpQuestions: [
+      { id: 'courses', question: 'What courses, bootcamps, or programs did you complete?', inputType: 'text', optional: false },
+      { id: 'certs', question: 'Did you earn any certifications?', inputType: 'text', optional: true },
+      { id: 'skills_gained', question: 'What key skills did you develop?', inputType: 'text', optional: true },
+      { id: 'platform', question: 'Which platforms did you use?', inputType: 'multiselect', options: ['Coursera', 'Udemy', 'LinkedIn Learning', 'edX', 'Pluralsight', 'YouTube', 'Other'], optional: true }
+    ]
+  },
+  {
+    type: 'freelance', title: 'Freelance Work', icon: '💼',
+    description: 'Independent client projects and consulting engagements.',
+    advantages: ['Shows entrepreneurial drive', 'Gap becomes an experience entry', 'Demonstrates real-world impact'],
+    followUpQuestions: [
+      { id: 'clients', question: 'What type of clients or industries did you serve?', inputType: 'text', optional: false },
+      { id: 'deliverables', question: 'What did you deliver (e.g. websites, reports, strategies)?', inputType: 'text', optional: false },
+      { id: 'skills_used', question: 'Which skills or tools did you use?', inputType: 'text', optional: true },
+      { id: 'outcomes', question: 'Any notable outcomes or client results?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'consulting', title: 'Consulting', icon: '🤝',
+    description: 'Expert advisory work for organizations or individuals.',
+    advantages: ['High-status framing', 'Shows domain expertise', 'Common for senior professionals'],
+    followUpQuestions: [
+      { id: 'domain', question: 'What domain or industry did you consult in?', inputType: 'text', optional: false },
+      { id: 'scope', question: 'What types of problems did you help solve?', inputType: 'text', optional: false },
+      { id: 'engagement', question: 'Were these short-term or long-term engagements?', inputType: 'radio', options: ['Short-term (days/weeks)', 'Medium-term (months)', 'Long-term (6+ months)', 'Mix of both'], optional: true }
+    ]
+  },
+  {
+    type: 'personal-projects', title: 'Personal Projects', icon: '🛠️',
+    description: 'Building side projects, open-source contributions, or a portfolio.',
+    advantages: ['Demonstrates initiative and passion', 'Provides concrete proof of skills', 'Strong for tech and creative roles'],
+    followUpQuestions: [
+      { id: 'projects', question: 'What did you build or create?', inputType: 'text', optional: false },
+      { id: 'tech', question: 'What technologies or tools did you use?', inputType: 'text', optional: true },
+      { id: 'link', question: 'Is any project publicly visible (GitHub, live link)?', inputType: 'text', optional: true },
+      { id: 'impact', question: 'Did any project gain users or contribute to open source?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'education', title: 'Higher Education', icon: '🎓',
+    description: 'Pursuing a degree, diploma, bootcamp, or advanced qualification.',
+    advantages: ['Universally respected', 'Directly fillable in Education section', 'Strong for career changers'],
+    followUpQuestions: [
+      { id: 'program', question: 'What program, degree, or course did you pursue?', inputType: 'text', optional: false },
+      { id: 'institution', question: 'Which institution or platform?', inputType: 'text', optional: false },
+      { id: 'completion', question: 'Did you complete it?', inputType: 'radio', options: ['Yes, graduated/certified', 'In progress', 'Partially completed', 'Changed direction'], optional: false },
+      { id: 'focus', question: 'What was your primary area of focus?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'entrepreneurship', title: 'Entrepreneurship', icon: '🚀',
+    description: 'Starting or running a business venture or startup.',
+    advantages: ['Highly regarded at growth-stage companies', 'Shows leadership and initiative', 'Can be a full experience entry'],
+    followUpQuestions: [
+      { id: 'venture', question: 'What was the nature of your venture?', inputType: 'text', optional: false },
+      { id: 'role', question: 'What was your role or function?', inputType: 'text', optional: false },
+      { id: 'stage', question: 'What stage did the venture reach?', inputType: 'radio', options: ['Idea & validation', 'MVP launched', 'Revenue generating', 'Scaled & grew team', 'Wound down'], optional: true },
+      { id: 'learnings', question: 'What were the key skills or learnings?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'family', title: 'Family Responsibilities', icon: '🏠',
+    description: 'Caregiving, parental leave, or supporting family members.',
+    advantages: ['Widely understood and respected', 'You control how much to share', 'Simple and honest framing'],
+    followUpQuestions: [
+      { id: 'type', question: 'How would you like to describe this period?', inputType: 'radio', options: ['Parental leave & childcare', 'Elder care / caregiving', 'Family relocation', 'Family health situation', 'Personal — keep it brief'], optional: false },
+      { id: 'any_work', question: 'Did you do any part-time, volunteer, or freelance work?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'volunteering', title: 'Volunteering', icon: '🤲',
+    description: 'Contributing time to non-profit, community, or humanitarian causes.',
+    advantages: ['Shows values and community engagement', 'Can become a formal experience entry', 'Strong for mission-driven employers'],
+    followUpQuestions: [
+      { id: 'org', question: 'What organization or cause did you volunteer with?', inputType: 'text', optional: false },
+      { id: 'role', question: 'What was your role or contribution?', inputType: 'text', optional: false },
+      { id: 'impact', question: 'Any measurable impact or key achievements?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'open-source', title: 'Open Source Contributions', icon: '⚙️',
+    description: 'Contributing to open-source projects or developer communities.',
+    advantages: ['Extremely strong for engineering roles', 'GitHub provides concrete proof', 'Shows collaboration and technical depth'],
+    followUpQuestions: [
+      { id: 'projects', question: 'Which open-source projects did you contribute to?', inputType: 'text', optional: false },
+      { id: 'type', question: 'What type of contributions did you make?', inputType: 'multiselect', options: ['Bug fixes', 'Feature development', 'Documentation', 'Code review', 'Issue triage', 'Project maintenance'], optional: false },
+      { id: 'impact', question: 'Any notable impact (stars, merged PRs, mentions)?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'relocation', title: 'Relocation', icon: '🌍',
+    description: 'Moving to a new city, country, or region.',
+    advantages: ['Neutral and factual framing', 'Often combined with another activity', 'Shows adaptability'],
+    followUpQuestions: [
+      { id: 'where', question: 'Where did you relocate to?', inputType: 'text', optional: true },
+      { id: 'reason', question: 'What prompted the move?', inputType: 'radio', options: ["Partner's career", 'Family', 'Lifestyle change', 'Career opportunity', 'Personal'], optional: true },
+      { id: 'any_work', question: 'Did you work, study, or volunteer during the transition?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'health', title: 'Health Recovery', icon: '💚',
+    description: 'Taking time for personal health, recovery, or wellness.',
+    advantages: ['Increasingly normalized', 'You control how much to share', 'Shows self-awareness'],
+    followUpQuestions: [
+      { id: 'comfort', question: 'How much would you like to share?', inputType: 'radio', options: ['Very brief (1 sentence max)', 'Moderate (mention recovery context)', 'Frame as personal leave only'], optional: false },
+      { id: 'any_work', question: 'Did you complete any learning or volunteer work during recovery?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'caregiving', title: 'Caregiving', icon: '❤️',
+    description: 'Providing care for a family member, partner, or dependent.',
+    advantages: ['Honest and widely understood', 'Shows commitment and responsibility', 'Can be kept very brief'],
+    followUpQuestions: [
+      { id: 'framing', question: 'How would you like this framed?', inputType: 'radio', options: ['Caregiver (family member)', 'Personal family leave', 'Family responsibilities'], optional: false },
+      { id: 'any_extras', question: 'Did you do any part-time work, learning, or volunteering?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'portfolio', title: 'Portfolio Building', icon: '🎨',
+    description: 'Creating or expanding a professional portfolio of work.',
+    advantages: ['Demonstrates initiative', 'Results in tangible deliverables', 'Strong for creative and design roles'],
+    followUpQuestions: [
+      { id: 'type', question: 'What type of portfolio were you building?', inputType: 'radio', options: ['Design portfolio', 'Writing portfolio', 'Photography/video portfolio', 'Code/dev portfolio', 'Other'], optional: false },
+      { id: 'pieces', question: 'Describe 1–2 key pieces you created:', inputType: 'text', optional: false },
+      { id: 'tools', question: 'What tools or skills did you develop?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'certification', title: 'Certification Preparation', icon: '🏆',
+    description: 'Studying and preparing for professional certifications or exams.',
+    advantages: ['ATS-keyword-rich when cert name included', 'Immediately verifiable credential', 'Shows commitment to the field'],
+    followUpQuestions: [
+      { id: 'cert', question: 'Which certification(s) were you pursuing or achieved?', inputType: 'text', optional: false },
+      { id: 'status', question: 'What is the certification status?', inputType: 'radio', options: ['Achieved', 'In progress', 'Exam scheduled', 'Still studying'], optional: false },
+      { id: 'study_materials', question: 'What study resources did you use?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'research', title: 'Research Activities', icon: '🔬',
+    description: 'Conducting independent or collaborative research projects.',
+    advantages: ['Strong for academic and analytical roles', 'Shows depth of expertise', 'Can be published or cited'],
+    followUpQuestions: [
+      { id: 'topic', question: 'What topic or area did you research?', inputType: 'text', optional: false },
+      { id: 'output', question: 'What was the output (paper, report, dataset, prototype)?', inputType: 'text', optional: true },
+      { id: 'affiliation', question: 'Was this affiliated with any institution?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'mentorship', title: 'Mentorship', icon: '🌱',
+    description: 'Mentoring junior professionals, students, or community members.',
+    advantages: ['Shows leadership and generosity', 'Valued at senior-level positions', 'Demonstrates communication skills'],
+    followUpQuestions: [
+      { id: 'who', question: 'Who did you mentor?', inputType: 'text', optional: false },
+      { id: 'scope', question: 'What was the scale?', inputType: 'radio', options: ['1-on-1 mentorship', 'Small group (2–10)', 'Mentorship program (10+)', 'Online community'], optional: true },
+      { id: 'topics', question: 'What topics or skills did you help with?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'transition', title: 'Industry Transition', icon: '🔀',
+    description: 'Deliberate exploration and preparation for a career pivot.',
+    advantages: ['Frames the gap as strategic, not passive', 'Shows growth mindset', 'Ideal for career changers'],
+    followUpQuestions: [
+      { id: 'from_to', question: 'What transition were you making (from → to)?', inputType: 'text', optional: false },
+      { id: 'steps', question: 'What steps did you take (networking, courses, shadowing)?', inputType: 'text', optional: false },
+      { id: 'outcome', question: 'What new skills or knowledge did you gain?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'community', title: 'Community Contributions', icon: '🏘️',
+    description: 'Active involvement in community, civic, or professional organizations.',
+    advantages: ['Shows civic engagement and leadership', 'Demonstrates soft skills', 'Good for roles in public sector or nonprofits'],
+    followUpQuestions: [
+      { id: 'org', question: 'What community or organization did you contribute to?', inputType: 'text', optional: false },
+      { id: 'role', question: 'What was your role or involvement?', inputType: 'text', optional: false },
+      { id: 'impact', question: 'What was accomplished or improved?', inputType: 'text', optional: true }
+    ]
+  },
+  {
+    type: 'exploration', title: 'Career Exploration', icon: '🧭',
+    description: 'Deliberately evaluating options, industries, and opportunities.',
+    advantages: ['Honest and increasingly respected', 'Shows self-direction', 'Good for pivots and recent grads'],
+    followUpQuestions: [
+      { id: 'explored', question: 'What industries, roles, or paths did you explore?', inputType: 'text', optional: false },
+      { id: 'methods', question: 'How did you explore them?', inputType: 'multiselect', options: ['Informational interviews', 'Job shadowing', 'Freelance test projects', 'Courses', 'Networking events', 'Reading & research'], optional: true },
+      { id: 'conclusion', question: 'What did you conclude from this exploration?', inputType: 'text', optional: true }
+    ]
+  }
+];
+
+/**
+ * Career Gap Framing Generator
+ * Generates 6 professional draft outputs for a detected career gap.
+ * Never fabricates facts — all copy is grounded in user-provided context.
+ */
+export async function generateGapFraming(
+  gap: GapPeriod,
+  framingType: string,
+  userContext: Record<string, string | string[]>
+): Promise<GapFramingResult> {
+  const selectedFramingMeta = GAP_FRAMING_OPTIONS.find(o => o.type === framingType) || GAP_FRAMING_OPTIONS[0];
+
+  const contextStr = Object.entries(userContext)
+    .filter(([, v]) => v && (Array.isArray(v) ? v.length > 0 : String(v).trim() !== ''))
+    .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`)
+    .join('\n');
+
+  const buildFallback = (): GapDraftOutput => ({
+    professionalSummaryVersion: `During a ${gap.durationMonths}-month career break (${gap.label}), dedicated this period to ${selectedFramingMeta.title.toLowerCase()} and professional development activities aligned with long-term career goals.`,
+    experienceEntryVersion: `${selectedFramingMeta.title} | ${gap.label}\n\n• Committed to intentional ${selectedFramingMeta.title.toLowerCase()} to strengthen professional skills\n• ${contextStr ? `Focused on: ${contextStr}` : '[Add specific activities or outcomes here]'}`,
+    linkedinAboutVersion: `Between ${gap.label}, I focused on ${selectedFramingMeta.title.toLowerCase()} and professional growth. ${contextStr ? contextStr + '.' : '[Expand with specific activities.]'} I returned with greater clarity and renewed enthusiasm for the work I love.`,
+    interviewExplanationVersion: `"I intentionally took time away from full-time employment to focus on ${selectedFramingMeta.title.toLowerCase()}. ${contextStr ? `Specifically, I ${contextStr}.` : '[Add your specific activities.]'} I'm now fully energized to bring my experience to this role."`,
+    coverLetterVersion: `I'd like to address my career break transparently. During ${gap.label}, I focused on ${selectedFramingMeta.title.toLowerCase()}${contextStr ? `, specifically: ${contextStr}` : ''}. I am now fully prepared for a new challenge.`,
+    shortAtsVersion: `Career Break \u2014 ${selectedFramingMeta.title} (${gap.label})`,
+    confidenceScore: 75,
+    readabilityScore: 80,
+    atsFriendlinessScore: 72
+  });
+
+  if (!apiKey) {
+    console.warn('GEMINI_API_KEY is not configured. Running in Mock Mode for gap framing.');
+    return {
+      selectedFraming: { ...selectedFramingMeta },
+      draft: buildFallback()
+    };
+  }
+
+  const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+  const prompt = `
+You are an expert career coach and resume writer specializing in helping professionals present employment gaps positively and professionally.
+
+The user has a career gap:
+- Period: ${gap.label} (${gap.durationMonths} months)
+- Chosen framing: ${selectedFramingMeta.title}
+
+User-provided context about this period:
+${contextStr || '(No additional context — use the framing category to write professional template language with [brackets] for user to complete.)'}
+
+CRITICAL RULES:
+- NEVER invent companies, technologies, dates, metrics, certifications, or achievements not mentioned in the user context.
+- If user provided context, incorporate it naturally. If not, use supportive [bracket] templates.
+- Be warm, professional, and supportive. Never shame or pathologize the gap.
+- Make all copy ATS-aware (action verbs, relevant keywords from the framing category).
+- Do NOT include the user's personal name anywhere.
+- Scores must be realistic integers between 0-100.
+
+Return ONLY a valid raw JSON object (no markdown, no code blocks):
+{
+  "professionalSummaryVersion": "2-3 sentence summary snippet, no first-person pronouns, ATS-friendly.",
+  "experienceEntryVersion": "Multi-line format: First line is '[Title] | [Date Range]'. Then 2-4 bullet points starting with strong action verbs.",
+  "linkedinAboutVersion": "3-4 sentences for LinkedIn About. First-person, warm, professional.",
+  "interviewExplanationVersion": "Spoken interview answer in quotation marks. Natural, confident, 3-5 sentences. First-person.",
+  "coverLetterVersion": "2-3 sentences suitable for a cover letter paragraph.",
+  "shortAtsVersion": "10-15 words max. Example: Career Break — Skill Development (Jan 2021 – Jun 2022)",
+  "confidenceScore": 85,
+  "readabilityScore": 88,
+  "atsFriendlinessScore": 80
+}
+`;
+
+  const result = await model.generateContent(prompt);
+  const outputText = result.response.text().trim();
+  const cleanJson = outputText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/, '').trim();
+
+  try {
+    const draft = JSON.parse(cleanJson) as GapDraftOutput;
+    return { selectedFraming: { ...selectedFramingMeta }, draft };
+  } catch (err) {
+    console.error('generateGapFraming: Failed to parse Gemini JSON output:', err);
+    return { selectedFraming: { ...selectedFramingMeta }, draft: buildFallback() };
+  }
+}

@@ -1,0 +1,38 @@
+'use client';
+
+import { Variants } from 'framer-motion';
+
+export const springTransitions = {
+  default: { type: 'spring' as const, stiffness: 100, damping: 15 },
+  smooth: { type: 'spring' as const, stiffness: 120, damping: 20 },
+  bouncy: { type: 'spring' as const, stiffness: 180, damping: 12 },
+  slow: { type: 'spring' as const, stiffness: 50, damping: 25 },
+};
+
+export const fadeInUpVariants = (delay = 0): Variants => ({
+  hidden: { opacity: 0, y: 15 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: { ...springTransitions.smooth, delay },
+  },
+});
+
+export const scaleInVariants = (delay = 0): Variants => ({
+  hidden: { opacity: 0, scale: 0.95 },
+  visible: {
+    opacity: 1,
+    scale: 1,
+    transition: { ...springTransitions.smooth, delay },
+  },
+});
+
+export const staggerContainerVariants: Variants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.08,
+    },
+  },
+};

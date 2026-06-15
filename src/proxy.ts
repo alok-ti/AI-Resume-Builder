@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -32,6 +32,46 @@ export async function middleware(request: NextRequest) {
 
   const url = request.nextUrl.clone();
 
+  // Route redirects & mapping before auth checks
+  if (url.pathname === '/signin') {
+    url.pathname = '/login';
+    return NextResponse.redirect(url);
+  }
+  if (url.pathname === '/register') {
+    url.pathname = '/signup';
+    return NextResponse.redirect(url);
+  }
+  if (url.pathname === '/settings') {
+    url.pathname = '/dashboard';
+    url.searchParams.set('tab', 'settings');
+    return NextResponse.redirect(url);
+  }
+  if (url.pathname === '/profile') {
+    url.pathname = '/dashboard';
+    url.searchParams.set('tab', 'settings');
+    return NextResponse.redirect(url);
+  }
+  if (url.pathname === '/cover-letter') {
+    url.pathname = '/dashboard';
+    url.searchParams.set('tab', 'cover-letters');
+    return NextResponse.redirect(url);
+  }
+  if (url.pathname === '/career-coach') {
+    url.pathname = '/dashboard';
+    url.searchParams.set('tab', 'ai-review');
+    return NextResponse.redirect(url);
+  }
+  if (url.pathname === '/templates') {
+    if (user) {
+      url.pathname = '/dashboard';
+      return NextResponse.redirect(url);
+    } else {
+      url.pathname = '/';
+      url.hash = 'templates-section';
+      return NextResponse.redirect(url);
+    }
+  }
+
   // Route protection logic
   const isAuthRoute = url.pathname === '/login' || url.pathname === '/signup';
   const isProtectedRoute = url.pathname.startsWith('/dashboard') || url.pathname.startsWith('/builder');
@@ -39,6 +79,8 @@ export async function middleware(request: NextRequest) {
   if (isProtectedRoute && !user) {
     // Redirect to login if trying to access a protected route without being authenticated
     url.pathname = '/login';
+    // Clear searchParams to avoid landing on dashboard with query tab if not logged in
+    url.searchParams.delete('tab');
     return NextResponse.redirect(url);
   }
 
@@ -58,7 +100,7 @@ export const config = {
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
-     * - api/stripe (stripe webhooks shouldn't trigger middleware auth)
+     * - api/stripe (stripe webhooks shouldn't trigger proxy auth)
      */
     '/((?!_next/static|_next/image|favicon.ico|api/stripe|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],

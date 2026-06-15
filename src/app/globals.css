@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 :root {
+  --font-geist-sans: "Geist Sans", "Inter", system-ui, -apple-system, sans-serif;
+  --font-geist-mono: "Geist Mono", SFMono-Regular, Consolas, Courier, monospace;
   --background: #f8fafc;
   --foreground: #0f172a;
   --card-bg: rgba(255, 255, 255, 0.7);
@@ -228,5 +230,171 @@ body {
   background: linear-gradient(90deg, rgba(30, 41, 59, 0.5) 25%, rgba(51, 65, 85, 0.5) 50%, rgba(30, 41, 59, 0.5) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.6s infinite linear;
+}
+
+/* Premium Editor Document Styles */
+.paper-shadow {
+  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.55), 0 3px 12px -2px rgba(0, 0, 0, 0.35);
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--card-border);
+  border-radius: 99px;
+}
+
+/* Document Margin & Sizing Helpers */
+.document-margin {
+  margin: 1.5rem auto;
+}
+
+.glass-card-premium {
+  background: var(--card-bg);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+  border-radius: 24px;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-card-premium:hover {
+  border-color: rgba(99, 102, 241, 0.35);
+  box-shadow: 0 12px 40px 0 rgba(99, 102, 241, 0.08);
+}
+
+/* ==========================================
+   Holographic Theme Engine Configuration
+   ========================================== */
+
+/* 1. Theme: Space Dark */
+.theme-space-dark {
+  --background: #020308;
+  --foreground: #f8fafc;
+  --card-bg: rgba(10, 15, 30, 0.45);
+  --card-border: rgba(99, 102, 241, 0.15);
+  --accent-glow: rgba(99, 102, 241, 0.18);
+  --text-muted: #94a3b8;
+  --primary-accent: #6366f1;
+  --secondary-accent: #06b6d4;
+  --card-shadow: 0 8px 32px 0 rgba(99, 102, 241, 0.05);
+}
+
+/* 2. Theme: Vision Light */
+.theme-vision-light {
+  --background: #f1f5f9;
+  --foreground: #0f172a;
+  --card-bg: rgba(255, 255, 255, 0.55);
+  --card-border: rgba(79, 70, 229, 0.15);
+  --accent-glow: rgba(79, 70, 229, 0.08);
+  --text-muted: #64748b;
+  --primary-accent: #4f46e5;
+  --secondary-accent: #0284c7;
+  --card-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.04);
+}
+
+/* 3. Theme: Neon Cyber */
+.theme-neon-cyber {
+  --background: #010204;
+  --foreground: #ecfdf5;
+  --card-bg: rgba(2, 6, 8, 0.65);
+  --card-border: rgba(16, 185, 129, 0.2);
+  --accent-glow: rgba(16, 185, 129, 0.15);
+  --text-muted: #6b7280;
+  --primary-accent: #10b981;
+  --secondary-accent: #14b8a6;
+  --card-shadow: 0 8px 32px 0 rgba(16, 185, 129, 0.06);
+}
+
+/* 4. Theme: Midnight Purple */
+.theme-midnight-purple {
+  --background: #080312;
+  --foreground: #faf5ff;
+  --card-bg: rgba(15, 5, 28, 0.55);
+  --card-border: rgba(168, 85, 247, 0.2);
+  --accent-glow: rgba(168, 85, 247, 0.2);
+  --text-muted: #a78bfa;
+  --primary-accent: #a855f7;
+  --secondary-accent: #ec4899;
+  --card-shadow: 0 8px 32px 0 rgba(168, 85, 247, 0.07);
+}
+
+/* ==========================================
+   GPU Hardware Acceleration & Glass Utilities
+   ========================================== */
+.accelerated-layer {
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+}
+
+.glass-hologram-premium {
+  background-color: var(--card-bg);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Scanlines overlay effect for operating system boot sequence */
+.bg-scanlines {
+  background: linear-gradient(
+    rgba(18, 16, 16, 0) 50%,
+    rgba(0, 0, 0, 0.25) 50%
+  );
+  background-size: 100% 4px;
+}
+
+/* Cosmic grid background */
+.bg-grid-cyber {
+  background-size: 40px 40px;
+  background-image: 
+    linear-gradient(to right, rgba(99, 102, 241, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(99, 102, 241, 0.04) 1px, transparent 1px);
+}
+
+.theme-neon-cyber .bg-grid-cyber {
+  background-image: 
+    linear-gradient(to right, rgba(16, 185, 129, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 185, 129, 0.05) 1px, transparent 1px);
+}
+
+.theme-midnight-purple .bg-grid-cyber {
+  background-image: 
+    linear-gradient(to right, rgba(168, 85, 247, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(168, 85, 247, 0.05) 1px, transparent 1px);
+}
+
+/* Shake animation for input errors */
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+.animate-shake {
+  animation: shake 0.4s ease-in-out;
+}
+
+/* 5. Theme: High Contrast */
+.theme-high-contrast {
+  --background: #000000;
+  --foreground: #ffffff;
+  --card-bg: #000000;
+  --card-border: #ffffff;
+  --accent-glow: transparent;
+  --text-muted: #f8fafc;
+  --primary-accent: #ffff00;
+  --secondary-accent: #00ffff;
+  --card-shadow: none;
+}
+.theme-high-contrast .bg-grid-cyber {
+  background-image: 
+    linear-gradient(to right, rgba(255, 255, 255, 0.1) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
 }
 

@@ -27,12 +27,16 @@ import {
   Target,
   Download,
   Save,
-  Undo
+  Undo,
+  CalendarDays
 } from 'lucide-react';
 import { useToast } from '@/components/ui/toast';
 import { TailorPanel } from '@/components/builder/tailor-panel';
+import { CareerGapAdvisor } from '@/components/builder/CareerGapAdvisor';
+import { CareerCoach } from '@/components/builder/CareerCoach';
 
-type TabType = 'copilot' | 'ats' | 'skill-gap' | 'tailor' | 'coverletter' | 'chat' | 'interview' | 'repair' | 'rewriter';
+
+type TabType = 'copilot' | 'ats' | 'skill-gap' | 'tailor' | 'coverletter' | 'chat' | 'interview' | 'repair' | 'rewriter' | 'gap-advisor';
 
 interface Message {
   role: 'user' | 'model';
@@ -54,9 +58,10 @@ const extractBullets = (htmlDescription: string): string[] => {
 
 interface AIPanelProps {
   onSaveTailoredVersion?: (tailoredData: Partial<ResumeValues>, label: string) => void;
+  activeSection?: string;
 }
 
-export function AIPanel({ onSaveTailoredVersion }: AIPanelProps = {}) {
+export function AIPanel({ onSaveTailoredVersion, activeSection }: AIPanelProps = {}) {
   const { setValue, getValues, watch } = useFormContext<ResumeValues>();
   const toast = useToast();
   const params = useParams();
@@ -398,49 +403,6 @@ export function AIPanel({ onSaveTailoredVersion }: AIPanelProps = {}) {
 
   const recommendations = getSmartRecommendations();
 
-  // Helper to parse message content for Apply Cards and Follow-Ups
-  interface ApplyCard {
-    fieldPath: string;
-    suggestedText: string;
-  }
-
-  const parseMessageContent = (content: string) => {
-    let cleanText = content || '';
-    const applyCards: ApplyCard[] = [];
-    let followUps: string[] = [];
-
-    // 1. Parse follow-ups: <follow_ups>["Q1", "Q2"]</follow_ups>
-    const followUpRegex = /<follow_ups>([\s\S]*?)<\/follow_ups>/i;
-    const followUpMatch = cleanText.match(followUpRegex);
-    if (followUpMatch) {
-      try {
-        followUps = JSON.parse(followUpMatch[1].trim());
-      } catch (e) {
-        console.error('Error parsing follow-ups JSON:', e);
-      }
-      cleanText = cleanText.replace(followUpRegex, '');
-    }
-
-    // 2. Parse [APPLY:path]...[/APPLY]
-    const applyRegex = /\[APPLY:([\w.]+)\]([\s\S]*?)\[\/APPLY\]/gi;
-    let match;
-    const tempText = cleanText;
-    while ((match = applyRegex.exec(tempText)) !== null) {
-      applyCards.push({
-        fieldPath: match[1],
-        suggestedText: match[2]
-      });
-    }
-    
-    cleanText = cleanText.replace(/\[APPLY:[\w.]+\]([\s\S]*?)\[\/APPLY\]/gi, '$1');
-
-    return {
-      cleanText: cleanText.trim(),
-      applyCards,
-      followUps
-    };
-  };
-
   const getFieldLabel = (path: string): string => {
     if (path === 'personalInfo.summary') return 'Professional Summary';
     if (path === 'personalInfo.title') return 'Professional Title';
@@ -458,59 +420,6 @@ export function AIPanel({ onSaveTailoredVersion }: AIPanelProps = {}) {
     }
     
     return path;
-  };
-
-  const renderFormattedMessage = (text: string) => {
-    if (!text) return null;
-    return text.split('\n\n').map((para, i) => {
-      if (para.trim().startsWith('* ') || para.trim().startsWith('- ')) {
-        const items = para.split(/\n[*-]\s+/).map(x => x.replace(/^[*-]\s+/, '').trim()).filter(Boolean);
-        return (
-          <ul key={i} className="list-disc pl-4 space-y-1 my-1.5">
-            {items.map((item, j) => <li key={j}>{item}</li>)}
-          </ul>
-        );
-      }
-      if (/^\d+\.\s+/.test(para.trim())) {
-        const items = para.split(/\n\d+\.\s+/).map(x => x.replace(/^\d+\.\s+/, '').trim()).filter(Boolean);
-        return (
-          <ol key={i} className="list-decimal pl-4 space-y-1 my-1.5">
-            {items.map((item, j) => <li key={j}>{item}</li>)}
-          </ol>
-        );
-      }
-      if (para.trim().startsWith('#')) {
-        const level = para.match(/^#+/)?.[0].length || 1;
-        const cleanHeader = para.replace(/^#+\s+/, '').trim();
-        const sizeClass = level === 1 ? 'text-sm font-black' : level === 2 ? 'text-xs font-black' : 'text-xxs font-bold';
-        return <div key={i} className={`${sizeClass} text-white mt-3 mb-1.5`}>{cleanHeader}</div>;
-      }
-      return <p key={i} className="mb-2 whitespace-pre-line leading-relaxed">{para}</p>;
-    });
-  };
-
-  const renderFollowUps = () => {
-    if (chatHistory.length === 0 || isChatLoading) return null;
-    const lastMsg = chatHistory[chatHistory.length - 1];
-    if (lastMsg.role !== 'model') return null;
-    
-    const parsed = parseMessageContent(lastMsg.parts);
-    if (parsed.followUps.length === 0) return null;
-    
-    return (
-      <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-900 mt-3.5">
-        {parsed.followUps.map((question, qIdx) => (
-          <button
-            key={qIdx}
-            type="button"
-            onClick={() => handleSendChatMessageStream(question)}
-            className="text-[9px] font-bold text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 hover:bg-indigo-500/25 px-2.5 py-1 rounded-full transition-all cursor-pointer text-left"
-          >
-            {question}
-          </button>
-        ))}
-      </div>
-    );
   };
 
   // Common watch values
@@ -589,33 +498,7 @@ export function AIPanel({ onSaveTailoredVersion }: AIPanelProps = {}) {
   // Compare section state
   const [compareSection, setCompareSection] = useState<'summary' | 'experience' | 'skills'>('summary');
 
-  // Career Assistant states
-  const [careerSubTab, setCareerSubTab] = useState<'chat' | 'paths' | 'plans' | 'interviews'>('chat');
-  const [targetRole, setTargetRole] = useState('');
-  const [targetJD, setTargetJD] = useState('');
-  const [careerLoading, setCareerLoading] = useState(false);
-  const [careerError, setCareerError] = useState<string | null>(null);
 
-  // Gaps & Roadmap
-  const [skillGapResult, setSkillGapResult] = useState<{ score: number; gaps: Array<{ skill: string; category: string; impact: string; reasoning: string }> } | null>(null);
-  const [roadmapResult, setRoadmapResult] = useState<Array<{ phase: string; goal: string; tasks: string[] }> | null>(null);
-  const [transitionResult, setTransitionResult] = useState<{ advice: string[]; strategy: string } | null>(null);
-  const [promoResult, setPromoResult] = useState<{ readiness: number; strengths: string[]; blockers: string[] } | null>(null);
-
-  // Plans & Goals
-  const [actionPlan, setActionPlan] = useState<{ plan30: string[]; plan60: string[]; plan90: string[] } | null>(null);
-  const [weeklyGoals, setWeeklyGoals] = useState<Array<{ task: string; completed: boolean }> | null>(null);
-  const [learningRecs, setLearningRecs] = useState<Array<{ topic: string; type: string; name: string; platform: string }> | null>(null);
-
-  // STAR & Salary
-  const [starInput, setStarInput] = useState('');
-  const [starResult, setStarResult] = useState<{ situation: string; task: string; action: string; result: string; optimizedBullet: string } | null>(null);
-  const [salaryResult, setSalaryResult] = useState<{ min: number; median: number; max: number; currency: string; topSkills: string[]; tips: string[] } | null>(null);
-
-  // Mock Interview
-  const [mockQuestions, setMockQuestions] = useState<string[] | null>(null);
-  const [mockAnswers, setMockAnswers] = useState<string[]>(['', '', '']);
-  const [mockEvaluation, setMockEvaluation] = useState<{ score: number; feedback: string; starCritique: string } | null>(null);
 
   const hasImportMetadata = !!watch('importMetadata' as any);
   const importMetadata = watch('importMetadata' as any);
@@ -693,6 +576,134 @@ export function AIPanel({ onSaveTailoredVersion }: AIPanelProps = {}) {
   const workExperience = watch('workExperience') || [];
   const projects = watch('projects') || [];
   const summaryText = watch('personalInfo.summary') || '';
+  const education = watch('education') || [];
+  const skills = watch('skills') || { technicalSkills: [], softSkills: [] };
+
+  // Jarvis Context-Aware States
+  const [jarvisLoading, setJarvisLoading] = useState(false);
+  const [jarvisResult, setJarvisResult] = useState<any>(null);
+  const [jarvisActionType, setJarvisActionType] = useState<string | null>(null);
+  const [jarvisSelectedExpIdx, setJarvisSelectedExpIdx] = useState<number>(0);
+  const [jarvisSelectedProjIdx, setJarvisSelectedProjIdx] = useState<number>(0);
+  const [jarvisSelectedEduIdx, setJarvisSelectedEduIdx] = useState<number>(0);
+
+  // Jarvis Context-Aware Executor
+  const executeJarvisAction = async (action: string) => {
+    setJarvisLoading(true);
+    setJarvisResult(null);
+    setJarvisActionType(action);
+    
+    const title = watch('personalInfo.title') || 'Software Engineer';
+    const resumeData = getValues();
+    
+    try {
+      if (action === 'experience-rewrite') {
+        const exp = workExperience[jarvisSelectedExpIdx];
+        if (!exp) return;
+        const res = await fetch('/api/ai?action=rewrite-in-place', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: exp.description || '', tone: 'improve' }),
+        });
+        const data = await res.json();
+        setJarvisResult(data.text);
+      } else if (action === 'experience-impact') {
+        const exp = workExperience[jarvisSelectedExpIdx];
+        if (!exp) return;
+        const res = await fetch('/api/ai?action=rewrite-in-place', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: exp.description || '', tone: 'executive' }),
+        });
+        const data = await res.json();
+        setJarvisResult(data.text);
+      } else if (action === 'experience-metrics') {
+        const exp = workExperience[jarvisSelectedExpIdx];
+        if (!exp) return;
+        const prompt = `Rewrite this work experience description HTML (keep <ul> and <li> tags) to insert realistic, quantified metrics and percentages (e.g. "improved speed by 35%" or "reduced costs by 12%"): ${exp.description || ''}`;
+        const res = await fetch('/api/ai?action=chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: prompt, history: [], resumeData }),
+        });
+        const data = await res.json();
+        setJarvisResult(data.response);
+      } else if (action === 'skills-missing') {
+        const res = await fetch('/api/ai?action=skills', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, experience: workExperience }),
+        });
+        const data = await res.json();
+        setJarvisResult({
+          skills: Array.from(new Set([...(data.technical || []), ...(data.soft || [])])).slice(0, 8)
+        });
+      } else if (action === 'skills-tech') {
+        const res = await fetch('/api/ai?action=skills', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, experience: workExperience }),
+        });
+        const data = await res.json();
+        setJarvisResult({
+          skills: (data.technical || []).slice(0, 8)
+        });
+      } else if (action === 'summary-generate') {
+        const res = await fetch('/api/ai?action=summary', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, experience: workExperience, skills: skills.technicalSkills || [] }),
+        });
+        const data = await res.json();
+        setJarvisResult(data.summary);
+      } else if (action === 'summary-tone') {
+        const currentSummary = watch('personalInfo.summary') || '';
+        const res = await fetch('/api/ai?action=rewrite-in-place', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: currentSummary, tone: 'professional' }),
+        });
+        const data = await res.json();
+        setJarvisResult(data.text);
+      } else if (action === 'projects-optimize') {
+        const proj = projects[jarvisSelectedProjIdx];
+        if (!proj) return;
+        const res = await fetch('/api/ai?action=rewrite-in-place', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: proj.description || '', tone: 'improve' }),
+        });
+        const data = await res.json();
+        setJarvisResult(data.text);
+      } else if (action === 'projects-rewrite') {
+        const proj = projects[jarvisSelectedProjIdx];
+        if (!proj) return;
+        const res = await fetch('/api/ai?action=rewrite-in-place', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: proj.description || '', tone: 'technical' }),
+        });
+        const data = await res.json();
+        setJarvisResult(data.text);
+      } else if (action === 'education-format') {
+        const edu = education[jarvisSelectedEduIdx];
+        if (!edu) return;
+        const prompt = `Rewrite this education description/notes to format it cleanly for a professional resume. Focus on clean layout, highlighting key coursework, honors, or GPA: ${edu.description || ''}`;
+        const res = await fetch('/api/ai?action=chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: prompt, history: [], resumeData }),
+        });
+        const data = await res.json();
+        setJarvisResult(data.response);
+      }
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to run Jarvis action");
+    } finally {
+      setJarvisLoading(false);
+    }
+  };
 
   // Synchronize repairOriginal content
   useEffect(() => {
@@ -712,24 +723,7 @@ export function AIPanel({ onSaveTailoredVersion }: AIPanelProps = {}) {
     }
   }, [repairSection, selectedExpIdx, selectedBulletIdx, selectedProjIdx, workExperience, projects, summaryText]);
 
-  // AI Chat Assistant
-  const [chatInput, setChatInput] = useState('');
-  const chatHistory = watch('chatHistory' as any) || [];
-  const [isChatLoading, setIsChatLoading] = useState(false);
-  const [streamingMessage, setStreamingMessage] = useState('');
-  const chatEndRef = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll chat to bottom
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chatHistory, isChatLoading]);
-
-  // Synchronize targetRole with resume title initially
-  useEffect(() => {
-    if (resumeTitle && !targetRole) {
-      setTargetRole(resumeTitle);
-    }
-  }, [resumeTitle]);
 
 
   // ==========================================================================
@@ -1282,146 +1276,6 @@ export function AIPanel({ onSaveTailoredVersion }: AIPanelProps = {}) {
     toast.success(`Applied metric suggestion to item #${expIndex + 1}!`);
   };
 
-  // Unified Career Assistant Suite API Dispatcher
-  const handleGenerateCareerContent = async (type: string, customInput?: string) => {
-    setCareerLoading(true);
-    setCareerError(null);
-    const loaderToastId = toast.loading(`Generating ${type.replace('-', ' ')} details...`);
-
-    try {
-      const resumeData = getValues();
-      const bodyPayload: any = {
-        type,
-        resumeData,
-        targetRole: targetRole || resumeTitle || 'Senior Software Engineer',
-        jobDescription: targetJD || '',
-      };
-
-      if (customInput) {
-        bodyPayload.input = customInput;
-      }
-
-      const response = await fetch('/api/ai?action=career-assistant', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(bodyPayload)
-      });
-
-      const data = await response.json();
-      if (data.error) throw new Error(data.error);
-
-      // Dispatch to correct state
-      switch (type) {
-        case 'skill-gap':
-          setSkillGapResult(data);
-          break;
-        case 'roadmap':
-          setRoadmapResult(data.roadmap || []);
-          break;
-        case 'transition':
-          setTransitionResult(data);
-          break;
-        case 'promotion':
-          setPromoResult(data);
-          break;
-        case 'action-plan':
-          setActionPlan(data);
-          break;
-        case 'goals':
-          setWeeklyGoals(data.goals || []);
-          break;
-        case 'learning':
-          setLearningRecs(data.recommendations || []);
-          break;
-        case 'salary':
-          setSalaryResult(data);
-          break;
-        case 'star':
-          setStarResult(data);
-          break;
-        case 'mock-questions':
-          setMockQuestions(data.questions || []);
-          setMockAnswers(['', '', '']);
-          setMockEvaluation(null);
-          break;
-        case 'mock-interview-evaluation':
-          setMockEvaluation(data);
-          break;
-        default:
-          break;
-      }
-      toast.dismiss(loaderToastId);
-      toast.success(`${type.replace('-', ' ')} generated successfully!`);
-    } catch (err: any) {
-      console.error(err);
-      setCareerError(err.message || `Failed to generate ${type}.`);
-      toast.dismiss(loaderToastId);
-      toast.error(`Failed to generate ${type.replace('-', ' ')}.`);
-    } finally {
-      setCareerLoading(false);
-    }
-  };
-
-  // F. Chat Assistant Streaming Sender
-  const handleSendChatMessageStream = async (messageText?: string) => {
-    const textToSend = messageText || chatInput.trim();
-    if (!textToSend || isChatLoading) return;
-    
-    if (!messageText) setChatInput('');
-    
-    const userTurn = { role: 'user', parts: textToSend };
-    const currentHistory = getValues('chatHistory' as any) || [];
-    const updatedHistory = [...currentHistory, userTurn];
-    
-    setValue('chatHistory' as any, updatedHistory, { shouldDirty: true });
-    setIsChatLoading(true);
-    setStreamingMessage('');
-    
-    try {
-      const resumeData = getValues();
-      const response = await fetch('/api/ai?action=chat-stream', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          message: textToSend,
-          history: currentHistory,
-          resumeData
-        })
-      });
-      
-      if (!response.ok) throw new Error('Failed to stream response');
-      if (!response.body) throw new Error('Readable stream not supported');
-      
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let done = false;
-      let accumulatedText = '';
-      
-      while (!done) {
-        const { value, done: doneReading } = await reader.read();
-        done = doneReading;
-        if (value) {
-          const chunk = decoder.decode(value);
-          accumulatedText += chunk;
-          setStreamingMessage(accumulatedText);
-        }
-      }
-      
-      const modelTurn = { role: 'model', parts: accumulatedText };
-      setValue('chatHistory' as any, [...updatedHistory, modelTurn], { shouldDirty: true });
-      setStreamingMessage('');
-    } catch (err: any) {
-      console.error('Streaming failed:', err);
-      const errorTurn = { 
-        role: 'model', 
-        parts: 'Error: Failed to receive streaming response. Please try again.' 
-      };
-      setValue('chatHistory' as any, [...updatedHistory, errorTurn], { shouldDirty: true });
-      setStreamingMessage('');
-    } finally {
-      setIsChatLoading(false);
-    }
-  };
 
   // G. Interview Prep
   const handleGenerateInterviewPrep = async () => {
@@ -1837,7 +1691,8 @@ export function AIPanel({ onSaveTailoredVersion }: AIPanelProps = {}) {
     { id: 'coverletter', label: 'Cover Letter', icon: <FileText className="w-3 h-3" /> },
     { id: 'interview', label: 'Interview Prep', icon: <HelpCircle className="w-3 h-3" /> },
     { id: 'chat', label: 'AI Coach', icon: <MessageSquare className="w-3 h-3" /> },
-    { id: 'repair', label: 'Resume Repair', icon: <ShieldAlert className="w-3 h-3" /> }
+    { id: 'repair', label: 'Resume Repair', icon: <ShieldAlert className="w-3 h-3" /> },
+    { id: 'gap-advisor', label: 'Gap Advisor', icon: <CalendarDays className="w-3 h-3" /> }
   ] as const;
 
   // ==========================================================================
@@ -1850,6 +1705,312 @@ export function AIPanel({ onSaveTailoredVersion }: AIPanelProps = {}) {
         <Brain className="w-5 h-5 text-indigo-400" />
         <h3 className="text-sm font-bold text-white tracking-tight">AI Co-Pilot Suite</h3>
       </div>
+
+      {/* ====================================================================
+         JARVIS CONTEXT-AWARE ASSISTANT WIDGET
+         ==================================================================== */}
+      {activeSection && (
+        <div className="bg-slate-900/30 border border-slate-800 rounded-2xl p-4 space-y-3 shrink-0 animate-fade-in relative z-25">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-3.5 h-3.5 text-indigo-400 animate-pulse" />
+              <span className="text-[10px] font-black uppercase tracking-widest text-slate-405">Jarvis Context Copilot</span>
+            </div>
+            <span className="text-[9px] font-extrabold uppercase bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 px-2 py-0.5 rounded-full">
+              {activeSection === 'personalInfo' ? 'Contact Info' 
+                : activeSection === 'workExperience' ? 'Experience' 
+                : activeSection === 'summary' ? 'Summary' 
+                : activeSection === 'education' ? 'Education' 
+                : activeSection === 'projects' ? 'Projects' 
+                : activeSection === 'skills' ? 'Skills' 
+                : activeSection === 'certificates' ? 'Certificates'
+                : activeSection === 'achievements' ? 'Achievements'
+                : activeSection.startsWith('custom_') ? 'Custom Section'
+                : activeSection}
+            </span>
+          </div>
+
+          {/* Section Selector Dropdowns if needed */}
+          {activeSection === 'workExperience' && workExperience.length > 0 && (
+            <div className="flex items-center justify-between gap-2 text-xxs">
+              <span className="text-slate-400">Target Role:</span>
+              <select
+                aria-label="Select Work Experience for Jarvis"
+                value={jarvisSelectedExpIdx}
+                onChange={(e) => {
+                  setJarvisSelectedExpIdx(parseInt(e.target.value));
+                  setJarvisResult(null);
+                }}
+                className="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-white text-[10px]"
+              >
+                {workExperience.map((item: any, idx: number) => (
+                  <option key={idx} value={idx}>
+                    {item.company ? `${item.position || 'Role'} at ${item.company}` : `Experience #${idx + 1}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {activeSection === 'projects' && projects.length > 0 && (
+            <div className="flex items-center justify-between gap-2 text-xxs">
+              <span className="text-slate-400">Target Project:</span>
+              <select
+                aria-label="Select Project for Jarvis"
+                value={jarvisSelectedProjIdx}
+                onChange={(e) => {
+                  setJarvisSelectedProjIdx(parseInt(e.target.value));
+                  setJarvisResult(null);
+                }}
+                className="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-white text-[10px]"
+              >
+                {projects.map((item: any, idx: number) => (
+                  <option key={idx} value={idx}>
+                    {item.projectName || `Project #${idx + 1}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {activeSection === 'education' && education.length > 0 && (
+            <div className="flex items-center justify-between gap-2 text-xxs">
+              <span className="text-slate-400">Target Institution:</span>
+              <select
+                aria-label="Select Education for Jarvis"
+                value={jarvisSelectedEduIdx}
+                onChange={(e) => {
+                  setJarvisSelectedEduIdx(parseInt(e.target.value));
+                  setJarvisResult(null);
+                }}
+                className="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-white text-[10px]"
+              >
+                {education.map((item: any, idx: number) => (
+                  <option key={idx} value={idx}>
+                    {item.school ? `${item.degree || 'Degree'} at ${item.school}` : `Education #${idx + 1}`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Context actions grid */}
+          <div className="grid grid-cols-2 gap-2">
+            {activeSection === 'workExperience' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => executeJarvisAction('experience-rewrite')}
+                  disabled={jarvisLoading || workExperience.length === 0}
+                  className="flex items-center justify-center gap-1.5 py-2 px-3 text-[10px] font-bold text-white bg-indigo-600/90 hover:bg-indigo-600 rounded-xl disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  Rewrite Experience
+                </button>
+                <button
+                  type="button"
+                  onClick={() => executeJarvisAction('experience-impact')}
+                  disabled={jarvisLoading || workExperience.length === 0}
+                  className="flex items-center justify-center gap-1.5 py-2 px-3 text-[10px] font-bold text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700/60 rounded-xl disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  Improve Impact
+                </button>
+                <button
+                  type="button"
+                  onClick={() => executeJarvisAction('experience-metrics')}
+                  disabled={jarvisLoading || workExperience.length === 0}
+                  className="col-span-2 flex items-center justify-center gap-1.5 py-2 px-3 text-[10px] font-bold text-amber-400 bg-amber-500/10 hover:bg-amber-600 hover:text-white border border-amber-500/20 rounded-xl disabled:opacity-40 transition-all cursor-pointer shadow-sm"
+                >
+                  <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+                  Add Metrics
+                </button>
+              </>
+            )}
+
+            {activeSection === 'skills' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => executeJarvisAction('skills-missing')}
+                  disabled={jarvisLoading}
+                  className="flex items-center justify-center gap-1.5 py-2 px-3 text-[10px] font-bold text-white bg-indigo-600/90 hover:bg-indigo-600 rounded-xl disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  Add Missing Skills
+                </button>
+                <button
+                  type="button"
+                  onClick={() => executeJarvisAction('skills-tech')}
+                  disabled={jarvisLoading}
+                  className="flex items-center justify-center gap-1.5 py-2 px-3 text-[10px] font-bold text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700/60 rounded-xl disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  Suggest Technologies
+                </button>
+              </>
+            )}
+
+            {(activeSection === 'personalInfo' || activeSection === 'summary') && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => executeJarvisAction('summary-generate')}
+                  disabled={jarvisLoading}
+                  className="flex items-center justify-center gap-1.5 py-2 px-3 text-[10px] font-bold text-white bg-indigo-600/90 hover:bg-indigo-600 rounded-xl disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  Generate Summary
+                </button>
+                <button
+                  type="button"
+                  onClick={() => executeJarvisAction('summary-tone')}
+                  disabled={jarvisLoading}
+                  className="flex items-center justify-center gap-1.5 py-2 px-3 text-[10px] font-bold text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700/60 rounded-xl disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  Improve Tone
+                </button>
+              </>
+            )}
+
+            {activeSection === 'projects' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => executeJarvisAction('projects-optimize')}
+                  disabled={jarvisLoading || projects.length === 0}
+                  className="flex items-center justify-center gap-1.5 py-2 px-3 text-[10px] font-bold text-white bg-indigo-600/90 hover:bg-indigo-600 rounded-xl disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  Optimize Projects
+                </button>
+                <button
+                  type="button"
+                  onClick={() => executeJarvisAction('projects-rewrite')}
+                  disabled={jarvisLoading || projects.length === 0}
+                  className="flex items-center justify-center gap-1.5 py-2 px-3 text-[10px] font-bold text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700/60 rounded-xl disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  Rewrite Descriptions
+                </button>
+              </>
+            )}
+
+            {activeSection === 'education' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => executeJarvisAction('education-format')}
+                  disabled={jarvisLoading || education.length === 0}
+                  className="col-span-2 flex items-center justify-center gap-1.5 py-2 px-3 text-[10px] font-bold text-white bg-indigo-600/90 hover:bg-indigo-600 rounded-xl disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  Improve Education Formatting
+                </button>
+              </>
+            )}
+
+            {!['workExperience', 'skills', 'personalInfo', 'summary', 'projects', 'education'].includes(activeSection) && (
+              <p className="col-span-2 text-xxs text-slate-500 italic text-center py-1">
+                Edit Experience, Skills, Summary, Projects, or Education sections to load context quick-actions.
+              </p>
+            )}
+          </div>
+
+          {/* Loader */}
+          {jarvisLoading && (
+            <div className="flex items-center justify-center gap-2 py-3">
+              <Loader2 className="w-4 h-4 text-indigo-400 animate-spin" />
+              <span className="text-xxs text-slate-400">
+                {jarvisActionType === 'experience-rewrite' ? 'Rewriting Experience...'
+                  : jarvisActionType === 'experience-impact' ? 'Optimizing impact phrasings...'
+                  : jarvisActionType === 'experience-metrics' ? 'Quantifying statements...'
+                  : jarvisActionType === 'skills-missing' ? 'Scanning job requirements...'
+                  : jarvisActionType === 'skills-tech' ? 'Extracting stack tools...'
+                  : jarvisActionType === 'summary-generate' ? 'Drafting summary profile...'
+                  : jarvisActionType === 'summary-tone' ? 'Improving summary tone...'
+                  : jarvisActionType === 'projects-optimize' ? 'Enhancing project phrasings...'
+                  : jarvisActionType === 'projects-rewrite' ? 'Rewriting project details...'
+                  : jarvisActionType === 'education-format' ? 'Formatting academic records...'
+                  : 'Jarvis is processing...'}
+              </span>
+            </div>
+          )}
+
+          {/* Results Display */}
+          {!jarvisLoading && jarvisResult && (
+            <div className="bg-slate-950 border border-slate-850 rounded-xl p-3.5 space-y-3 animate-fade-in text-xxs">
+              <div className="flex justify-between items-center border-b border-slate-900 pb-1.5 mb-1">
+                <span className="text-[9px] uppercase font-black tracking-widest text-indigo-400">Jarvis Suggestion</span>
+                <button
+                  type="button"
+                  onClick={() => setJarvisResult(null)}
+                  className="text-slate-500 hover:text-white"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {/* Text suggestions */}
+              {typeof jarvisResult === 'string' && (
+                <div className="space-y-3.5">
+                  <div 
+                    className="text-slate-350 leading-relaxed font-light break-words prose prose-invert max-w-full text-xxs prose-xs"
+                    dangerouslySetInnerHTML={{ __html: jarvisResult }}
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (activeSection === 'summary' || activeSection === 'personalInfo') {
+                          setValue('personalInfo.summary', jarvisResult, { shouldDirty: true, shouldTouch: true });
+                        } else if (activeSection === 'workExperience') {
+                          setValue(`workExperience.${jarvisSelectedExpIdx}.description`, jarvisResult, { shouldDirty: true, shouldTouch: true });
+                        } else if (activeSection === 'projects') {
+                          setValue(`projects.${jarvisSelectedProjIdx}.description`, jarvisResult, { shouldDirty: true, shouldTouch: true });
+                        } else if (activeSection === 'education') {
+                          setValue(`education.${jarvisSelectedEduIdx}.description`, jarvisResult, { shouldDirty: true, shouldTouch: true });
+                        }
+                        toast.success("Suggestion applied successfully!");
+                        setJarvisResult(null);
+                      }}
+                      className="flex-grow py-2 px-3 text-[10px] font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-colors cursor-pointer"
+                    >
+                      Apply Change
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setJarvisResult(null)}
+                      className="py-2 px-3 text-[10px] font-bold text-slate-400 hover:text-white bg-slate-900 border border-slate-800 rounded-xl transition-colors cursor-pointer"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Skills suggestion list */}
+              {typeof jarvisResult === 'object' && jarvisResult.skills && (
+                <div className="space-y-3">
+                  <p className="text-[9px] text-slate-400">Click a skill pill to append to your resume:</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {jarvisResult.skills.map((sk: string, idx: number) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => addSkillToResume('technical', sk)}
+                        className="group flex items-center gap-1 text-[9px] px-2 py-0.5 rounded-full bg-slate-900 border border-slate-800 text-slate-300 hover:border-indigo-500 hover:text-indigo-400 transition-colors"
+                      >
+                        {sk}
+                        <Plus className="w-2.5 h-2.5 text-slate-500 group-hover:text-indigo-400" />
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setJarvisResult(null)}
+                    className="w-full py-1.5 text-[9px] font-bold text-slate-400 hover:text-white bg-slate-900 border border-slate-800 rounded-lg transition-colors cursor-pointer"
+                  >
+                    Clear Suggestions
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Tabs Row */}
       <div className="flex border-b border-slate-900 pb-px gap-1.5 shrink-0 text-xxs font-bold uppercase tracking-wider select-none overflow-x-auto scrollbar-none">
@@ -4455,805 +4616,14 @@ export function AIPanel({ onSaveTailoredVersion }: AIPanelProps = {}) {
           </div>
         )}
 
-        {/* ====================================================================
-           TAB: AI CHAT COACH (Interactive chat log interface)
-           ==================================================================== */}
         {activeTab === 'chat' && (
-          <div className="flex flex-col h-[calc(100vh-220px)] border border-slate-900 bg-slate-950/40 rounded-2xl overflow-hidden animate-fade-in duration-200">
-            {/* Sub-Tabs Navigation */}
-            <div className="flex border-b border-slate-900 bg-slate-905/30 px-3 py-2 gap-1.5 shrink-0 text-[10px] font-bold select-none overflow-x-auto scrollbar-none">
-              {[
-                { id: 'chat', label: 'Coach Chat', icon: '💬' },
-                { id: 'paths', label: 'Career Planner', icon: '🗺️' },
-                { id: 'plans', label: 'Action Plans', icon: '🎯' },
-                { id: 'interviews', label: 'Interview & STAR', icon: '🎙️' },
-              ].map((subTab) => (
-                <button
-                  key={subTab.id}
-                  type="button"
-                  onClick={() => setCareerSubTab(subTab.id as any)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                    careerSubTab === subTab.id
-                      ? 'bg-indigo-600 text-white shadow-sm font-extrabold'
-                      : 'text-slate-400 hover:text-slate-205 hover:bg-slate-900/40'
-                  }`}
-                >
-                  <span>{subTab.icon}</span>
-                  <span>{subTab.label}</span>
-                </button>
-              ))}
-            </div>
-
-            {/* Sub-Tab 1: Traditional Conversational Coach Chat */}
-            {careerSubTab === 'chat' && (
-              <>
-                {/* Header */}
-                <div className="px-4 py-2 border-b border-slate-900 bg-slate-900/10 flex items-center justify-between shrink-0 select-none">
-                  <span className="text-[9px] uppercase font-black tracking-wider text-slate-500">AI Career Coach Chat</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setValue('chatHistory' as any, [], { shouldDirty: true });
-                      setStreamingMessage('');
-                    }}
-                    className="text-[8px] font-extrabold text-slate-500 hover:text-white px-2 py-0.5 border border-slate-850 rounded bg-slate-950/50 cursor-pointer animate-fade-in"
-                  >
-                    Reset Chat
-                  </button>
-                </div>
-
-                {/* Chat Messages Logs Area */}
-                <div className="flex-grow overflow-y-auto p-4 space-y-4 text-[10px] scrollbar-thin flex flex-col justify-start">
-                  {/* Starter welcome screen if empty */}
-                  {chatHistory.length === 0 && !streamingMessage && (
-                    <div className="flex-grow flex flex-col justify-center items-center p-4 text-center space-y-5 my-auto select-none animate-fade-in">
-                      <div className="flex items-center justify-center w-10 h-10 rounded-2xl bg-indigo-600/10 border border-indigo-500/20 text-indigo-400">
-                        <Brain className="w-5.5 h-5.5" />
-                      </div>
-                      <div className="space-y-0.5">
-                        <h4 className="text-xxs font-bold text-white uppercase tracking-wider">AI Career Coach & Editor</h4>
-                        <p className="text-[9.5px] text-slate-400 max-w-[280px] leading-relaxed font-light">
-                          Analyze, critique, and edit your resume directly. Select a starting option or type your own question.
-                        </p>
-                      </div>
-                      
-                      <div className="grid grid-cols-2 gap-2 w-full pt-1">
-                        {starterPrompts.map((prompt, pIdx) => (
-                          <button
-                            key={pIdx}
-                            type="button"
-                            onClick={() => handleSendChatMessageStream(prompt.text)}
-                            className="p-2.5 bg-slate-900 border border-slate-850 hover:border-indigo-500/40 rounded-xl text-left transition-colors flex flex-col gap-0.5 cursor-pointer hover:bg-slate-900/60 text-[9.5px] font-bold text-slate-300"
-                          >
-                            <span>{prompt.label}</span>
-                            <span className="text-[8.5px] text-slate-500 font-normal leading-tight line-clamp-2">
-                              {prompt.text}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-
-                      {/* Collapsible Smart Recommendations based on resume values */}
-                      {recommendations.length > 0 && (
-                        <div className="p-3 bg-indigo-950/15 border border-indigo-950/45 rounded-xl space-y-2 w-full text-left">
-                          <div className="text-[9px] font-black text-indigo-400 uppercase tracking-wide">
-                            Smart Recommendations ({recommendations.length})
-                          </div>
-                          <div className="flex flex-col gap-1.5">
-                            {recommendations.slice(0, 2).map((rec, rIdx) => (
-                              <div key={rIdx} className="flex justify-between items-center gap-3 p-2 bg-slate-950 border border-slate-900 rounded-lg text-[8.5px]">
-                                <div className="space-y-0.5 min-w-0 flex-grow">
-                                  <span className="font-bold text-slate-300 block truncate">{rec.title}</span>
-                                  <span className="text-slate-500 font-light block leading-normal truncate">{rec.desc}</span>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => handleSendChatMessageStream(rec.prompt)}
-                                  className="text-[8.5px] font-bold text-indigo-400 bg-indigo-500/10 hover:bg-indigo-500/20 px-2 py-0.5 rounded transition-all cursor-pointer shrink-0"
-                                >
-                                  Fix
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Chat Thread */}
-                  {chatHistory.map((msg: Message, index: number) => {
-                    const parsed = parseMessageContent(msg.parts);
-                    return (
-                      <div
-                        key={index}
-                        className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} animate-fade-in`}
-                      >
-                        <div
-                          className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 leading-relaxed ${
-                            msg.role === 'user'
-                              ? 'bg-indigo-600 text-white font-medium rounded-tr-none'
-                              : 'bg-slate-900/80 border border-slate-850 text-slate-300 font-light rounded-tl-none'
-                          }`}
-                        >
-                          {msg.role === 'user' ? (
-                            msg.parts
-                          ) : (
-                            <>
-                              <div className="space-y-1.5">
-                                {renderFormattedMessage(parsed.cleanText)}
-                              </div>
-
-                              {/* Apply Suggested edits card */}
-                              {parsed.applyCards.map((card, cIdx) => (
-                                <div key={cIdx} className="mt-3 p-2.5 bg-indigo-950/40 border border-indigo-500/25 rounded-xl flex flex-col gap-2 animate-fade-in">
-                                  <div className="flex items-center justify-between gap-2 border-b border-indigo-500/10 pb-1">
-                                    <div className="flex items-center gap-1.5 text-[8.5px] font-black uppercase tracking-wider text-indigo-400">
-                                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                                      Apply to {getFieldLabel(card.fieldPath)}
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setValue(card.fieldPath as any, card.suggestedText, { shouldDirty: true, shouldTouch: true });
-                                        toast.success(`Applied AI changes to ${getFieldLabel(card.fieldPath)}!`);
-                                      }}
-                                      className="text-[8.5px] font-bold text-white bg-indigo-600 hover:bg-indigo-500 px-2 py-0.5 rounded transition-colors cursor-pointer select-none shrink-0"
-                                    >
-                                      Apply
-                                    </button>
-                                  </div>
-                                  <div className="text-[9px] text-slate-300 leading-relaxed font-light whitespace-pre-wrap max-h-36 overflow-y-auto pr-1">
-                                    {card.suggestedText.replace(/<[^>]*>/g, '')}
-                                  </div>
-                                </div>
-                              ))}
-                            </>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {/* Streaming response */}
-                  {streamingMessage && (
-                    <div className="flex justify-start animate-fade-in">
-                      <div className="max-w-[85%] rounded-2xl rounded-tl-none px-3.5 py-2.5 bg-slate-900/80 border border-slate-850 text-slate-300 font-light">
-                        <div className="space-y-1.5">
-                          {renderFormattedMessage(parseMessageContent(streamingMessage).cleanText)}
-                        </div>
-                        <div className="inline-block w-1.5 h-3 bg-indigo-400 animate-pulse ml-0.5 align-middle" />
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Typing loader */}
-                  {isChatLoading && !streamingMessage && (
-                    <div className="flex justify-start animate-pulse">
-                      <div className="bg-slate-900/80 border border-slate-850 rounded-2xl rounded-tl-none px-3.5 py-2.5 text-slate-400 flex items-center gap-1.5 font-light">
-                        <Loader2 className="w-3 h-3 animate-spin text-indigo-400" />
-                        AI Coach is typing...
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Follow-up Prompts Pills */}
-                  {renderFollowUps()}
-
-                  <div ref={chatEndRef} />
-                </div>
-
-                {/* Footer Input Box */}
-                <div className="p-3 border-t border-slate-900 bg-slate-900/20 shrink-0 flex gap-2">
-                  <input
-                    type="text"
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') handleSendChatMessageStream();
-                    }}
-                    disabled={isChatLoading}
-                    placeholder="Ask the AI Coach..."
-                    className="flex-grow bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 disabled:opacity-50"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleSendChatMessageStream()}
-                    disabled={isChatLoading || !chatInput.trim()}
-                    className="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-40 transition-all flex items-center justify-center cursor-pointer shadow-lg shadow-indigo-600/10"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </>
-            )}
-
-            {/* Sub-Tab 2: Career Planner paths */}
-            {careerSubTab === 'paths' && (
-              <div className="flex-grow overflow-y-auto p-4 space-y-4 text-[10px]">
-                {/* Planner Configuration */}
-                <div className="space-y-3 p-4 bg-slate-900/25 border border-slate-900 rounded-2xl">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                    <Target className="w-4 h-4 text-indigo-400" />
-                    Career Planner Setup
-                  </h4>
-                  <div className="space-y-2.5">
-                    <div className="space-y-1">
-                      <label className="text-[9px] uppercase font-black tracking-widest text-slate-500 block">Target Role / Title</label>
-                      <input
-                        type="text"
-                        value={targetRole}
-                        onChange={(e) => setTargetRole(e.target.value)}
-                        placeholder="e.g. Staff Software Engineer"
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-655 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-light"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[9px] uppercase font-black tracking-widest text-slate-500 block">Target Job Description (Optional)</label>
-                      <textarea
-                        value={targetJD}
-                        onChange={(e) => setTargetJD(e.target.value)}
-                        rows={3}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white placeholder-slate-600 focus:ring-1 focus:ring-indigo-500 focus:outline-none leading-relaxed font-light"
-                        placeholder="Paste target job description to audit skills more accurately..."
-                      />
-                    </div>
-                  </div>
-
-                  {/* Actions Grid */}
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => handleGenerateCareerContent('skill-gap')}
-                      disabled={careerLoading}
-                      className="px-3 py-2 text-[10px] font-bold text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl transition-all cursor-pointer text-center"
-                    >
-                      🔍 Skill Gap Audit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleGenerateCareerContent('roadmap')}
-                      disabled={careerLoading}
-                      className="px-3 py-2 text-[10px] font-bold text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl transition-all cursor-pointer text-center"
-                    >
-                      🗺️ Career Roadmap
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleGenerateCareerContent('transition')}
-                      disabled={careerLoading}
-                      className="px-3 py-2 text-[10px] font-bold text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl transition-all cursor-pointer text-center"
-                    >
-                      🚀 Pivot Advice
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleGenerateCareerContent('promotion')}
-                      disabled={careerLoading}
-                      className="px-3 py-2 text-[10px] font-bold text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl transition-all cursor-pointer text-center"
-                    >
-                      📈 Promo Readiness
-                    </button>
-                  </div>
-                </div>
-
-                {/* Loading indicator */}
-                {careerLoading && (
-                  <div className="flex items-center justify-center p-8 bg-slate-900/10 border border-slate-900/55 rounded-2xl">
-                    <Loader2 className="w-6 h-6 animate-spin text-indigo-400 mr-2" />
-                    <span className="text-xs text-slate-400 font-semibold">AI is computing career parameters...</span>
-                  </div>
-                )}
-
-                {/* Error Banner */}
-                {careerError && (
-                  <div className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-450 rounded-xl text-xs flex items-center gap-1.5">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{careerError}</span>
-                  </div>
-                )}
-
-                {/* Outputs */}
-                {!careerLoading && (
-                  <div className="space-y-4">
-                    {/* Skill Gap Result */}
-                    {skillGapResult && (
-                      <div className="p-4 bg-slate-900/20 border border-slate-900 rounded-2xl space-y-3 animate-fade-in">
-                        <div className="flex justify-between items-center border-b border-slate-850 pb-2">
-                          <h5 className="text-[10px] uppercase font-black tracking-widest text-indigo-400">Skill Gap Audit</h5>
-                          <span className="text-[9px] font-black text-indigo-300">Match score: {skillGapResult.score}%</span>
-                        </div>
-                        <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                          {skillGapResult.gaps?.map((gap, idx) => (
-                            <div key={idx} className="p-2.5 bg-slate-950 border border-slate-900 rounded-xl space-y-1.5">
-                              <div className="flex justify-between items-center text-[9px]">
-                                <span className="font-bold text-slate-205">{gap.skill}</span>
-                                <div className="flex gap-1 shrink-0">
-                                  <span className={`text-[7px] uppercase px-1.5 py-0.5 rounded font-bold ${
-                                    gap.category === 'technical' ? 'bg-indigo-500/10 text-indigo-400' : 'bg-amber-500/10 text-amber-400'
-                                  }`}>{gap.category}</span>
-                                  <span className={`text-[7px] uppercase px-1.5 py-0.5 rounded font-bold ${
-                                    gap.impact === 'high' ? 'bg-rose-500/10 text-rose-400' : gap.impact === 'medium' ? 'bg-amber-500/10 text-amber-400' : 'bg-slate-500/10 text-slate-400'
-                                  }`}>Impact: {gap.impact}</span>
-                                </div>
-                              </div>
-                              <p className="text-[9.5px] text-slate-400 leading-normal font-light">{gap.reasoning}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Career Roadmap Result */}
-                    {roadmapResult && (
-                      <div className="p-4 bg-slate-900/20 border border-slate-900 rounded-2xl space-y-3 animate-fade-in">
-                        <h5 className="text-[10px] uppercase font-black tracking-widest text-indigo-400 border-b border-slate-850 pb-2">Career Transition Roadmap</h5>
-                        <div className="space-y-3">
-                          {roadmapResult.map((milestone, idx) => (
-                            <div key={idx} className="relative pl-5 border-l border-indigo-500/30 space-y-1 last:pb-1">
-                              <div className="absolute left-[-4.5px] top-1.5 w-2 h-2 rounded-full bg-indigo-500 shadow-md shadow-indigo-500/50" />
-                              <span className="text-[8px] font-black text-indigo-400 uppercase tracking-wider block">{milestone.phase}</span>
-                              <span className="text-xs font-bold text-slate-200 block">{milestone.goal}</span>
-                              <ul className="list-disc pl-3.5 text-[9.5px] text-slate-400 space-y-1 font-light pt-0.5">
-                                {milestone.tasks?.map((t, tIdx) => <li key={tIdx}>{t}</li>)}
-                              </ul>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Transition Advice Result */}
-                    {transitionResult && (
-                      <div className="p-4 bg-slate-900/20 border border-slate-900 rounded-2xl space-y-3 animate-fade-in">
-                        <h5 className="text-[10px] uppercase font-black tracking-widest text-indigo-400 border-b border-slate-850 pb-2">Pivot Strategy & Repositioning</h5>
-                        <div className="space-y-2">
-                          <p className="text-[10px] text-indigo-300 font-semibold leading-relaxed whitespace-pre-line bg-slate-950 p-2.5 rounded-xl border border-slate-900">{transitionResult.strategy}</p>
-                          <ul className="list-disc pl-4 text-[9.5px] text-slate-400 space-y-1 font-light leading-relaxed">
-                            {transitionResult.advice?.map((adv, idx) => <li key={idx}>{adv}</li>)}
-                          </ul>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Promotion Readiness Result */}
-                    {promoResult && (
-                      <div className="p-4 bg-slate-900/20 border border-slate-900 rounded-2xl space-y-3.5 animate-fade-in">
-                        <div className="flex justify-between items-center border-b border-slate-850 pb-2">
-                          <h5 className="text-[10px] uppercase font-black tracking-widest text-indigo-400">Promotion Readiness Evaluation</h5>
-                          <span className="text-[9px] font-black text-indigo-300">Score: {promoResult.readiness}/100</span>
-                        </div>
-                        <div className="flex items-center gap-3 bg-slate-950/40 p-3 border border-slate-900 rounded-xl">
-                          <div className="text-center bg-slate-950 border border-slate-900 rounded-xl p-2 shrink-0">
-                            <span className="text-lg font-black text-white">{promoResult.readiness}%</span>
-                          </div>
-                          <p className="text-[9.5px] text-slate-400 leading-relaxed font-light">
-                            {promoResult.readiness >= 80 
-                              ? 'Highly ready! You have demonstrated core execution, design skills, and leadership capabilities.' 
-                              : promoResult.readiness >= 60 
-                              ? 'Moderate readiness. Focus on bridging the blockers highlighted below.' 
-                              : 'Keep developing. Address structural skills and coaching records before initiating review.'}
-                          </p>
-                        </div>
-                        <div className="grid grid-cols-1 gap-2.5 pt-1">
-                          <div className="space-y-1">
-                            <span className="text-[8px] font-bold text-emerald-400 uppercase tracking-wide">Strengths Proving Readiness</span>
-                            <ul className="list-disc pl-3 text-[9px] text-slate-400 space-y-0.5 font-light">
-                              {promoResult.strengths?.map((str, idx) => <li key={idx}>{str}</li>)}
-                            </ul>
-                          </div>
-                          <div className="space-y-1 pt-1.5 border-t border-slate-900">
-                            <span className="text-[8px] font-bold text-rose-400 uppercase tracking-wide">Key Growth Areas / Blockers</span>
-                            <ul className="list-disc pl-3 text-[9px] text-slate-400 space-y-0.5 font-light">
-                              {promoResult.blockers?.map((bl, idx) => <li key={idx}>{bl}</li>)}
-                            </ul>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Sub-Tab 3: Action Plans & Checklists */}
-            {careerSubTab === 'plans' && (
-              <div className="flex-grow overflow-y-auto p-4 space-y-4 text-[10px]">
-                {/* Generation Card */}
-                <div className="space-y-3 p-4 bg-slate-900/25 border border-slate-900 rounded-2xl">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-305 flex items-center gap-1.5">
-                    <Check className="w-4 h-4 text-indigo-400" />
-                    Action Plans & Milestones
-                  </h4>
-                  <p className="text-[10px] text-slate-400 leading-relaxed font-light">
-                    Generate structured target milestones (30-60-90 days) alongside weekly micro-goals and recommended training materials.
-                  </p>
-                  
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await handleGenerateCareerContent('action-plan');
-                        await handleGenerateCareerContent('learning');
-                      }}
-                      disabled={careerLoading}
-                      className="px-3 py-2 text-[10px] font-bold text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl transition-all cursor-pointer text-center"
-                    >
-                      🎯 30-60-90 Plan & Training
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleGenerateCareerContent('goals')}
-                      disabled={careerLoading}
-                      className="px-3 py-2 text-[10px] font-bold text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl transition-all cursor-pointer text-center"
-                    >
-                      📅 Weekly micro-goals
-                    </button>
-                  </div>
-                </div>
-
-                {/* Loading indicator */}
-                {careerLoading && (
-                  <div className="flex items-center justify-center p-8 bg-slate-900/10 border border-slate-900/50 rounded-2xl">
-                    <Loader2 className="w-6 h-6 animate-spin text-indigo-400 mr-2" />
-                    <span className="text-xs text-slate-400 font-semibold">AI is drafting planning details...</span>
-                  </div>
-                )}
-
-                {/* Error Banner */}
-                {careerError && (
-                  <div className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-450 rounded-xl text-xs flex items-center gap-1.5">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{careerError}</span>
-                  </div>
-                )}
-
-                {/* Outputs */}
-                {!careerLoading && (
-                  <div className="space-y-4">
-                    {/* Weekly micro-goals (interactive checklist) */}
-                    {weeklyGoals && (
-                      <div className="p-4 bg-slate-900/20 border border-slate-900 rounded-2xl space-y-3 animate-fade-in">
-                        <div className="flex justify-between items-center border-b border-slate-850 pb-2">
-                          <h5 className="text-[10px] uppercase font-black tracking-widest text-indigo-400">Weekly Goals Checklist</h5>
-                          <span className="text-[8px] text-slate-500 font-bold uppercase">
-                            {weeklyGoals.filter(g => g.completed).length} / {weeklyGoals.length} Done
-                          </span>
-                        </div>
-                        <div className="space-y-2">
-                          {weeklyGoals.map((g, idx) => (
-                            <label
-                              key={idx}
-                              className="flex items-start gap-2.5 p-2.5 bg-slate-950 border border-slate-900 rounded-xl hover:border-indigo-500/20 cursor-pointer select-none transition-colors"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={g.completed}
-                                onChange={() => {
-                                  const updated = [...weeklyGoals];
-                                  updated[idx].completed = !updated[idx].completed;
-                                  setWeeklyGoals(updated);
-                                }}
-                                className="mt-0.5 accent-indigo-650 cursor-pointer rounded border-slate-800 bg-slate-950 text-indigo-600 focus:ring-indigo-500"
-                              />
-                              <span className={`text-[9.5px] leading-relaxed ${g.completed ? 'line-through text-slate-500' : 'text-slate-350 font-light'}`}>
-                                {g.task}
-                              </span>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* 30-60-90 Day Plan */}
-                    {actionPlan && (
-                      <div className="p-4 bg-slate-900/20 border border-slate-900 rounded-2xl space-y-4 animate-fade-in">
-                        <h5 className="text-[10px] uppercase font-black tracking-widest text-indigo-400 border-b border-slate-850 pb-2">30-60-90 Day Action Plan</h5>
-                        
-                        <div className="grid grid-cols-3 gap-2.5">
-                          {[
-                            { title: 'Day 30', tasks: actionPlan.plan30, color: 'text-indigo-400' },
-                            { title: 'Day 60', tasks: actionPlan.plan60, color: 'text-purple-400' },
-                            { title: 'Day 90', tasks: actionPlan.plan90, color: 'text-emerald-400' }
-                          ].map((block, idx) => (
-                            <div key={idx} className="bg-slate-950 border border-slate-900 p-3 rounded-xl space-y-2 flex flex-col">
-                              <span className={`text-[9px] uppercase font-black tracking-wider ${block.color} border-b border-slate-900 pb-1.5 block`}>
-                                {block.title}
-                              </span>
-                              <ul className="list-disc pl-3 text-[9px] text-slate-400 space-y-1.5 leading-relaxed font-light flex-grow">
-                                {block.tasks?.map((t, tIdx) => <li key={tIdx}>{t}</li>)}
-                              </ul>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Learning & course recommendations */}
-                    {learningRecs && (
-                      <div className="p-4 bg-slate-900/20 border border-slate-900 rounded-2xl space-y-3 animate-fade-in">
-                        <h5 className="text-[10px] uppercase font-black tracking-widest text-indigo-400 border-b border-slate-850 pb-2">Training & Study Recommendations</h5>
-                        <div className="grid grid-cols-2 gap-2.5 max-h-[300px] overflow-y-auto pr-1">
-                          {learningRecs.map((rec, idx) => {
-                            const badgeColor =
-                              rec.type === 'Course' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20' :
-                              rec.type === 'Book' ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
-                              rec.type === 'Certification' ? 'bg-purple-500/10 text-purple-400 border-purple-500/20' :
-                              'bg-slate-500/10 text-slate-400 border-slate-500/20';
-                            return (
-                              <div key={idx} className="p-3 bg-slate-950 border border-slate-900 rounded-xl space-y-1.5 flex flex-col justify-between">
-                                <div className="space-y-1">
-                                  <div className="flex justify-between items-center gap-1.5">
-                                    <span className="text-[8px] font-black text-slate-550 uppercase tracking-wider truncate">{rec.topic}</span>
-                                    <span className={`text-[7px] uppercase font-bold px-1.5 py-0.5 rounded border shrink-0 ${badgeColor}`}>{rec.type}</span>
-                                  </div>
-                                  <p className="text-[9.5px] font-semibold text-slate-200 leading-relaxed">{rec.name}</p>
-                                </div>
-                                <span className="text-[8px] text-slate-500 font-bold block pt-1 border-t border-slate-900/40">Platform: {rec.platform}</span>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Sub-Tab 4: Interview Simulation & Negotiation */}
-            {careerSubTab === 'interviews' && (
-              <div className="flex-grow overflow-y-auto p-4 space-y-4 text-[10px]">
-                {/* Generation Options Card */}
-                <div className="space-y-3 p-4 bg-slate-900/25 border border-slate-900 rounded-2xl">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                    <HelpCircle className="w-4 h-4 text-indigo-400" />
-                    Interview & Negotiation Preparation
-                  </h4>
-                  <p className="text-[10px] text-slate-400 leading-relaxed font-light">
-                    Initiate mock interviews, translate raw bullet achievements into structured STAR format, or check pay benchmarks.
-                  </p>
-
-                  <div className="grid grid-cols-3 gap-1.5 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => handleGenerateCareerContent('mock-questions')}
-                      disabled={careerLoading}
-                      className="px-2 py-2 text-[9px] font-bold text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl transition-all cursor-pointer text-center"
-                    >
-                      🎙️ Mock Interview
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleGenerateCareerContent('salary')}
-                      disabled={careerLoading}
-                      className="px-2 py-2 text-[9px] font-bold text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl transition-all cursor-pointer text-center"
-                    >
-                      💰 Salary Guidance
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStarResult(null);
-                        setStarInput('');
-                      }}
-                      className="px-2 py-2 text-[9px] font-bold text-white bg-slate-900 hover:bg-slate-800 border border-slate-800 rounded-xl transition-all cursor-pointer text-center"
-                    >
-                      ⭐ STAR Generator
-                    </button>
-                  </div>
-                </div>
-
-                {/* Loading indicator */}
-                {careerLoading && (
-                  <div className="flex items-center justify-center p-8 bg-slate-900/10 border border-slate-900/50 rounded-2xl">
-                    <Loader2 className="w-6 h-6 animate-spin text-indigo-400 mr-2" />
-                    <span className="text-xs text-slate-400 font-semibold">AI is compiling prep materials...</span>
-                  </div>
-                )}
-
-                {/* Error Banner */}
-                {careerError && (
-                  <div className="p-3 bg-rose-500/10 border border-rose-500/20 text-rose-450 rounded-xl text-xs flex items-center gap-1.5">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{careerError}</span>
-                  </div>
-                )}
-
-                {/* Outputs */}
-                {!careerLoading && (
-                  <div className="space-y-4">
-                    {/* Salary Guidance Result */}
-                    {salaryResult && (
-                      <div className="p-4 bg-slate-900/20 border border-slate-900 rounded-2xl space-y-4 animate-fade-in">
-                        <div className="flex justify-between items-center border-b border-slate-850 pb-2">
-                          <h5 className="text-[10px] uppercase font-black tracking-widest text-indigo-400">Salary & Compensation Guidance</h5>
-                          <span className="text-[9px] font-black text-indigo-300">Currency: {salaryResult.currency || 'USD'}</span>
-                        </div>
-
-                        {/* Benchmark slider */}
-                        <div className="space-y-1.5 p-3 bg-slate-950 border border-slate-900 rounded-xl">
-                          <span className="text-[8px] font-bold text-slate-500 uppercase block tracking-wider">Estimated Annual Range</span>
-                          <div className="flex justify-between text-[11px] font-black text-slate-200 mt-1">
-                            <span>Min: {salaryResult.min?.toLocaleString()}</span>
-                            <span className="text-indigo-400">Median: {salaryResult.median?.toLocaleString()}</span>
-                            <span>Max: {salaryResult.max?.toLocaleString()}</span>
-                          </div>
-                          <div className="relative w-full h-2 bg-slate-900 rounded-full mt-2 overflow-hidden flex">
-                            <div className="h-full bg-slate-800/80 w-1/3 border-r border-slate-900" />
-                            <div className="h-full bg-indigo-500/85 w-1/3 border-r border-slate-900" />
-                            <div className="h-full bg-slate-800/85 w-1/3" />
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-3 pt-1">
-                          <div className="space-y-1">
-                            <span className="text-[8px] font-bold text-indigo-400 uppercase tracking-wide">High-Value Premium Skills</span>
-                            <div className="flex flex-wrap gap-1 mt-1">
-                              {salaryResult.topSkills?.map((skill, idx) => (
-                                <span key={idx} className="text-[8.5px] px-2 py-0.5 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 font-semibold">{skill}</span>
-                              ))}
-                            </div>
-                          </div>
-                          <div className="space-y-1 pt-1.5 border-t border-slate-900">
-                            <span className="text-[8px] font-bold text-amber-500 uppercase tracking-wide">Negotiation & Compensation Strategies</span>
-                            <ul className="list-disc pl-3.5 text-[9px] text-slate-400 space-y-1 font-light leading-relaxed">
-                              {salaryResult.tips?.map((tip, idx) => <li key={idx}>{tip}</li>)}
-                            </ul>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* STAR Answer Generator Form */}
-                    {starResult === null && !salaryResult && !mockQuestions && (
-                      <div className="p-4 bg-slate-900/20 border border-slate-900 rounded-2xl space-y-3 animate-fade-in">
-                        <h5 className="text-[10px] uppercase font-black tracking-widest text-indigo-400 border-b border-slate-850 pb-2">STAR Achievement Writer</h5>
-                        <p className="text-[9px] text-slate-400 leading-normal font-light">Input a raw task description below to structure it into Situation, Task, Action, and Result formats.</p>
-                        <div className="space-y-2">
-                          <textarea
-                            value={starInput}
-                            onChange={(e) => setStarInput(e.target.value)}
-                            rows={3}
-                            placeholder="e.g. I worked on moving our server API calls to React Query which speeded up loading pages."
-                            className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-white placeholder-slate-600 focus:ring-1 focus:ring-indigo-500 focus:outline-none leading-relaxed font-light"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleGenerateCareerContent('star', starInput)}
-                            disabled={!starInput.trim() || careerLoading}
-                            className="w-full flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-indigo-650 hover:bg-indigo-600 rounded-xl disabled:opacity-40 transition-all cursor-pointer shadow-sm"
-                          >
-                            Generate STAR Breakdown
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* STAR Answer Generator Result */}
-                    {starResult && (
-                      <div className="p-4 bg-slate-900/20 border border-slate-900 rounded-2xl space-y-3 animate-fade-in">
-                        <div className="flex justify-between items-center border-b border-slate-850 pb-2">
-                          <h5 className="text-[10px] uppercase font-black tracking-widest text-indigo-400">STAR Content Breakdown</h5>
-                          <button
-                            type="button"
-                            onClick={() => setStarResult(null)}
-                            className="text-slate-500 hover:text-white transition-colors"
-                            title="Clear"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        <div className="space-y-2 max-h-[350px] overflow-y-auto pr-1">
-                          {[
-                            { label: 'Situation', text: starResult.situation, color: 'text-indigo-400' },
-                            { label: 'Task', text: starResult.task, color: 'text-purple-400' },
-                            { label: 'Action', text: starResult.action, color: 'text-amber-500' },
-                            { label: 'Result', text: starResult.result, color: 'text-emerald-450' }
-                          ].map((block, idx) => (
-                            <div key={idx} className="p-2.5 bg-slate-950 border border-slate-905 rounded-xl space-y-1">
-                              <span className={`text-[8.5px] uppercase font-black tracking-wider ${block.color}`}>{block.label}</span>
-                              <p className="text-[9.5px] text-slate-300 leading-normal font-light">{block.text}</p>
-                            </div>
-                          ))}
-                          <div className="p-3 bg-gradient-to-br from-indigo-950/25 to-slate-950/60 border border-indigo-900/50 rounded-xl space-y-2">
-                            <div className="flex justify-between items-center border-b border-indigo-950/20 pb-1.5">
-                              <span className="text-[8.5px] uppercase font-black tracking-wider text-indigo-400">Optimized Experience Bullet</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  navigator.clipboard.writeText(starResult.optimizedBullet);
-                                  toast.success('STAR Bullet copied to clipboard!');
-                                }}
-                                className="text-[8px] font-bold text-white bg-indigo-600 hover:bg-indigo-500 px-2 py-0.5 rounded transition-all cursor-pointer"
-                              >
-                                Copy Bullet
-                              </button>
-                            </div>
-                            <p className="text-[10px] text-slate-200 font-semibold leading-relaxed">&quot;{starResult.optimizedBullet}&quot;</p>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Mock Interview Practice Form */}
-                    {mockQuestions && (
-                      <div className="p-4 bg-slate-900/20 border border-slate-900 rounded-2xl space-y-4 animate-fade-in">
-                        <div className="flex justify-between items-center border-b border-slate-850 pb-2">
-                          <h5 className="text-[10px] uppercase font-black tracking-widest text-indigo-400">Mock Interview Simulation</h5>
-                          <button
-                            type="button"
-                            onClick={() => setMockQuestions(null)}
-                            className="text-slate-500 hover:text-white transition-colors"
-                            title="Exit interview"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-
-                        {mockQuestions.length === 0 ? (
-                          <p className="text-[10px] text-slate-400 italic">No questions generated. Try generating again.</p>
-                        ) : (
-                          <div className="space-y-4">
-                            {mockQuestions.map((q, idx) => (
-                              <div key={idx} className="p-3 bg-slate-950 border border-slate-900 rounded-xl space-y-2">
-                                <span className="text-[8.5px] font-black text-indigo-400 uppercase tracking-wide block">Question {idx + 1}</span>
-                                <p className="text-[10px] font-semibold text-slate-200 leading-relaxed">{q}</p>
-                                <textarea
-                                  value={mockAnswers[idx]}
-                                  onChange={(e) => {
-                                    const updated = [...mockAnswers];
-                                    updated[idx] = e.target.value;
-                                    setMockAnswers(updated);
-                                  }}
-                                  rows={2.5}
-                                  placeholder="Type your structured answer here..."
-                                  className="w-full bg-slate-900 border border-slate-850 rounded-xl p-2.5 text-[9.5px] text-white placeholder-slate-600 focus:ring-1 focus:ring-indigo-500 focus:outline-none leading-relaxed font-light"
-                                />
-                              </div>
-                            ))}
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const payloadStr = mockQuestions.map((q, idx) => `Question: ${q}\nAnswer: ${mockAnswers[idx] || 'No answer provided.'}`).join('\n\n');
-                                handleGenerateCareerContent('mock-interview-evaluation', payloadStr);
-                              }}
-                              disabled={careerLoading || mockAnswers.every(ans => !ans.trim())}
-                              className="w-full flex items-center justify-center gap-1.5 px-3.5 py-2.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-550 rounded-xl disabled:opacity-40 transition-all cursor-pointer shadow-md shadow-emerald-600/10"
-                            >
-                              Submit Answers for Evaluation
-                            </button>
-                          </div>
-                        )}
-
-                        {/* Mock Evaluation Results */}
-                        {mockEvaluation && (
-                          <div className="mt-4 pt-4 border-t border-slate-800 space-y-3.5 animate-fade-in">
-                            <div className="flex justify-between items-center">
-                              <span className="text-[9px] uppercase font-black tracking-widest text-emerald-400">Simulation Evaluation</span>
-                              <span className="text-[9px] font-black text-emerald-350">Rating: {mockEvaluation.score}/100</span>
-                            </div>
-                            <div className="p-3.5 bg-slate-950 border border-slate-900 rounded-xl space-y-2">
-                              <div className="flex items-center gap-2">
-                                <div className="text-center bg-slate-900 border border-slate-855 rounded-xl p-2.5 shrink-0">
-                                  <span className="text-md font-black text-white">{mockEvaluation.score}%</span>
-                                </div>
-                                <p className="text-[9.5px] text-slate-300 leading-normal font-light">{mockEvaluation.feedback}</p>
-                              </div>
-                            </div>
-                            <div className="p-3 bg-slate-950 border border-slate-900 rounded-xl space-y-1.5">
-                              <span className="text-[8px] font-bold text-indigo-400 uppercase tracking-wide block">STAR Delivery Advice</span>
-                              <p className="text-[9.5px] text-slate-400 leading-relaxed font-light">{mockEvaluation.starCritique}</p>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
+          <div className="animate-fade-in duration-200">
+            <CareerCoach />
+          </div>
+        )}
+        {activeTab === 'gap-advisor' && (
+          <div className="animate-fade-in duration-200">
+            <CareerGapAdvisor />
           </div>
         )}
 

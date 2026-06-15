@@ -328,7 +328,7 @@ export function ImportResumeModal({ isOpen, onClose, showToast }: ImportResumeMo
                     <span className="font-bold text-xs">Parsing incomplete, but you are not blocked!</span>
                   </div>
                   <p className="text-slate-350 leading-relaxed">
-                    We could not extract the content from your file automatically. However, we've created a template using your profile details.
+                    We could not extract the content from your file automatically. However, we&apos;ve created a template using your profile details.
                   </p>
                   <p className="text-slate-350 leading-relaxed font-semibold">
                     You can either:

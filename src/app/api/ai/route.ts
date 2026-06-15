@@ -20,7 +20,9 @@ import {
   chatAssistantStream,
   generateCareerAssistantContent,
   rewriteExperienceBullet,
-  analyzeSkillGap
+  analyzeSkillGap,
+  analyzeCareerGap,
+  generateGapFraming
 } from '@/lib/gemini';
 
 export async function POST(request: Request) {
@@ -247,6 +249,24 @@ export async function POST(request: Request) {
     if (action === 'skill-gap') {
       const { resumeData, jobDescription = '' } = body;
       const result = await analyzeSkillGap(resumeData, jobDescription);
+      return NextResponse.json(result);
+    }
+
+    // ==========================================
+    // 18. CAREER GAP DETECTION ACTION
+    // ==========================================
+    if (action === 'gap-detect') {
+      const { workExperience = [], education = [] } = body;
+      const result = await analyzeCareerGap(workExperience, education);
+      return NextResponse.json(result);
+    }
+
+    // ==========================================
+    // 19. CAREER GAP FRAMING ACTION
+    // ==========================================
+    if (action === 'gap-framing') {
+      const { gap, framingType = 'sabbatical', userContext = {} } = body;
+      const result = await generateGapFraming(gap, framingType, userContext);
       return NextResponse.json(result);
     }
 

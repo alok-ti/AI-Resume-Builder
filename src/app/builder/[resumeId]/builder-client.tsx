@@ -53,7 +53,11 @@ import {
   Briefcase,
   FolderGit2,
   Award,
-  Trophy
+  Trophy,
+  Search,
+  Menu,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { PDFDownloadLink } from '@react-pdf/renderer';
 import { ResumePDFDocument } from '@/components/builder/pdf-document';
@@ -158,7 +162,8 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
   const [resumeTitle, setResumeTitle] = useState(initialData?.title || 'My Professional Resume');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [activeSection, setActiveSection] = useState<string>('personalInfo');
-  const [isAiOpen, setIsAiOpen] = useState(false);
+  const [isAiOpen, setIsAiOpen] = useState(true);
+  const [editorViewMode, setEditorViewMode] = useState<'split' | 'editor' | 'preview'>('split');
   
   // Onboarding States
   const [isOnboardingActive, setIsOnboardingActive] = useState<boolean>(false);
@@ -166,6 +171,12 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
   const [workspaceTheme, setWorkspaceTheme] = useState<'dark' | 'light'>('dark');
   const [resumeStatus, setResumeStatus] = useState<'draft' | 'completed'>(initialData?.resume_data?.status || 'draft');
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+
+  // Redesign state additions
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
+  const [sectionSearch, setSectionSearch] = useState<string>('');
+  const [isMobileDrawerOpen, setIsMobileDrawerOpen] = useState<boolean>(false);
+  const [isMobilePreviewOpen, setIsMobilePreviewOpen] = useState<boolean>(false);
 
   // Timer references for debounced functions to prevent race conditions and leaks
   const autosaveTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -1291,30 +1302,45 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
         {/* ==========================================================================
            1. TOP BAR HEADER
            ========================================================================== */}
-        <header className={`sticky top-0 z-40 border-b backdrop-blur-md transition-colors ${
+        <header className={`sticky top-0 z-40 border-b transition-all duration-300 backdrop-blur-md ${
           workspaceTheme === 'dark' 
-            ? 'border-slate-800/80 bg-slate-950/80' 
-            : 'border-slate-200 bg-white/80'
+            ? 'border-slate-900 bg-slate-950/75 shadow-lg shadow-slate-950/10' 
+            : 'border-slate-200 bg-white/75 shadow-sm shadow-slate-200/5'
         }`}>
-          <div className="max-w-[1600px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <div className="max-w-[1800px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
             
             {/* Left Header */}
             <div className="flex items-center gap-3 shrink-0">
+              {/* Mobile Menu Toggle */}
+              <button
+                type="button"
+                onClick={() => setIsMobileDrawerOpen(true)}
+                className={`lg:hidden p-2 rounded-xl border transition-all ${
+                  workspaceTheme === 'dark'
+                    ? 'border-slate-800 bg-slate-900/40 text-slate-400 hover:text-white hover:bg-slate-800'
+                    : 'border-slate-200 bg-slate-50 text-slate-650 hover:text-slate-900'
+                }`}
+                title="Open Sections List"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+
               <Link
                 href="/dashboard"
-                className={`flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all ${
                   workspaceTheme === 'dark'
-                    ? 'text-slate-400 border-slate-800 bg-slate-900/40 hover:text-white hover:bg-slate-900'
-                    : 'text-slate-600 border-slate-200 bg-slate-100 hover:text-slate-900 hover:bg-slate-200'
+                    ? 'text-slate-400 border-slate-800/80 bg-slate-900/20 hover:text-white hover:bg-slate-900/60'
+                    : 'text-slate-600 border-slate-200 bg-slate-50 hover:text-slate-900 hover:bg-slate-100'
                 }`}
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span className="hidden sm:inline">Dashboard</span>
               </Link>
-              <div className={`h-4 w-[1px] ${workspaceTheme === 'dark' ? 'bg-slate-800' : 'bg-slate-200'}`} />
+              
+              <div className={`h-4 w-[1px] ${workspaceTheme === 'dark' ? 'bg-slate-800/60' : 'bg-slate-200'}`} />
               
               {/* Editable Name Field */}
-              <div className="flex items-center gap-1.5 max-w-[150px] sm:max-w-[240px]">
+              <div className="flex items-center gap-1.5 max-w-[120px] sm:max-w-[180px] md:max-w-[240px]">
                 {isEditingTitle ? (
                   <input
                     type="text"
@@ -1323,17 +1349,17 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                     onBlur={() => setIsEditingTitle(false)}
                     onKeyDown={(e) => { if (e.key === 'Enter') setIsEditingTitle(false); }}
                     autoFocus
-                    className={`bg-transparent text-sm font-bold border-b border-indigo-500 focus:outline-none w-full ${
+                    className={`bg-transparent text-xs sm:text-sm font-bold border-b border-indigo-500 focus:outline-none w-full ${
                       workspaceTheme === 'dark' ? 'text-white' : 'text-slate-950'
                     }`}
                   />
                 ) : (
                   <div 
                     onClick={() => setIsEditingTitle(true)}
-                    className={`flex items-center gap-1 cursor-pointer hover:opacity-80 group max-w-full`}
+                    className="flex items-center gap-1 cursor-pointer hover:opacity-85 group max-w-full"
                   >
-                    <span className="text-sm font-bold truncate">{resumeTitle}</span>
-                    <Edit2 className="w-3.5 h-3.5 text-slate-500 group-hover:text-indigo-400 shrink-0" />
+                    <span className="text-xs sm:text-sm font-bold truncate">{resumeTitle}</span>
+                    <Edit2 className="w-3 h-3 text-slate-500 group-hover:text-indigo-400 shrink-0 transition-colors" />
                   </div>
                 )}
               </div>
@@ -1343,16 +1369,16 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                 <button
                   type="button"
                   onClick={() => setIsVersionsMenuOpen(!isVersionsMenuOpen)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-xl border transition-all ${
                     workspaceTheme === 'dark'
-                      ? 'border-slate-800 bg-slate-900/40 text-slate-300 hover:text-white'
-                      : 'border-slate-200 bg-slate-100 text-slate-700 hover:text-slate-950'
+                      ? 'border-slate-800/80 bg-slate-900/30 text-slate-300 hover:text-white hover:bg-slate-900/60'
+                      : 'border-slate-250 bg-slate-50 text-slate-700 hover:text-slate-950 hover:bg-slate-100'
                   }`}
                 >
-                  <span className="text-[9px] bg-indigo-500/10 text-indigo-400 px-1.5 py-0.5 rounded border border-indigo-500/25 font-bold font-mono">
+                  <span className="text-[9px] bg-indigo-500/10 text-indigo-400 px-1.5 py-0.5 rounded border border-indigo-500/20 font-bold font-mono">
                     V{versions.findIndex(v => v.id === resumeId) + 1 !== 0 ? versions.findIndex(v => v.id === resumeId) + 1 : 1}
                   </span>
-                  <span className="hidden sm:inline text-xxs font-bold uppercase tracking-wider text-slate-400">Versions</span>
+                  <span className="hidden md:inline text-[10px] font-bold uppercase tracking-wider text-slate-400">Versions</span>
                   <ChevronDown className="w-3 h-3 text-slate-500" />
                 </button>
                 {isVersionsMenuOpen && (
@@ -1362,17 +1388,17 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                     <div className="px-2.5 py-1.5 border-b border-slate-800/40 mb-1">
                       <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Switch Version</span>
                     </div>
-                    <div className="max-h-40 overflow-y-auto space-y-0.5">
+                    <div className="max-h-40 overflow-y-auto space-y-0.5 custom-scrollbar">
                       {versions.map((ver, idx) => (
                         <Link
                           key={ver.id}
                           href={`/builder/${ver.id}`}
                           onClick={() => setIsVersionsMenuOpen(false)}
-                          className={`w-full text-left block px-3.5 py-2 text-xs rounded-xl transition-all font-semibold ${
+                          className={`w-full text-left block px-3 py-2 text-xs rounded-xl transition-all font-semibold ${
                             ver.id === resumeId
-                              ? 'bg-indigo-600 text-white'
+                              ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/15'
                               : workspaceTheme === 'dark'
-                              ? 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                              ? 'text-slate-300 hover:bg-slate-800/60 hover:text-white'
                               : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
                           }`}
                         >
@@ -1381,12 +1407,12 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                         </Link>
                       ))}
                     </div>
-                    <div className="border-t border-slate-800/40 mt-1 pt-1 space-y-1">
+                    <div className="border-t border-slate-850/60 mt-1 pt-1 space-y-1">
                       <button
                         type="button"
                         onClick={handleCreateNewVersion}
                         disabled={isDuplicatingVersion}
-                        className="w-full text-left px-3.5 py-2 text-xs rounded-xl text-indigo-400 hover:bg-indigo-500/10 font-bold flex items-center gap-1.5 transition-all"
+                        className="w-full text-left px-3 py-1.5 text-xs rounded-xl text-indigo-400 hover:bg-indigo-500/10 font-bold flex items-center gap-1.5 transition-all"
                       >
                         {isDuplicatingVersion ? (
                           <>
@@ -1404,7 +1430,7 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                         type="button"
                         onClick={handleCreateAiImprovedVersion}
                         disabled={isAiImproving}
-                        className="w-full text-left px-3.5 py-2 text-xs rounded-xl text-amber-400 hover:bg-amber-500/10 font-bold flex items-center gap-1.5 transition-all border-t border-slate-800/45 pt-1.5"
+                        className="w-full text-left px-3 py-1.5 text-xs rounded-xl text-amber-400 hover:bg-amber-500/10 font-bold flex items-center gap-1.5 transition-all border-t border-slate-800/45 pt-1.5"
                         title="AI will optimize your entire resume layout and phrasing, saving it as a new AI Improved version."
                       >
                         {isAiImproving ? (
@@ -1415,7 +1441,7 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                         ) : (
                           <>
                             <Sparkles className="w-3.5 h-3.5" />
-                            AI Improve Entire Resume
+                            AI Improve Resume
                           </>
                         )}
                       </button>
@@ -1427,55 +1453,56 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
               {/* Status Indicator */}
               <div className="hidden sm:flex items-center gap-1.5 shrink-0 select-none">
                 {resumeStatus === 'completed' ? (
-                  <span className="text-[10px] bg-emerald-950/80 border border-emerald-500/30 text-emerald-400 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider flex items-center gap-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-[9px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider flex items-center gap-1">
+                    <CheckCircle2 className="w-3 h-3 text-emerald-400 animate-pulse" />
                     Completed
                   </span>
                 ) : (
-                  <span className="text-[10px] bg-amber-950/80 border border-amber-500/30 text-amber-400 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider flex items-center gap-1">
+                  <span className="text-[9px] bg-amber-500/10 border border-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider flex items-center gap-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
                     Draft
-                  </span>
-                )}
-              </div>
-
-              {/* Autosave Indicator */}
-              <div className="hidden md:flex items-center gap-1.5 shrink-0">
-                {saveStatus === 'saving' && (
-                  <span className="flex items-center gap-1 text-[10px] text-slate-500 font-semibold uppercase tracking-wider">
-                    <Loader2 className="w-3 h-3 animate-spin text-indigo-500" />
-                    Saving...
-                  </span>
-                )}
-                {saveStatus === 'saved' && (
-                  <span className="flex items-center gap-1 text-[10px] text-emerald-500 font-bold uppercase tracking-wider">
-                    <Check className="w-3 h-3 text-emerald-500" />
-                    Saved
-                  </span>
-                )}
-                {saveStatus === 'error' && (
-                  <span className="text-[10px] text-rose-500 font-bold uppercase tracking-wider">
-                    Saving Error
                   </span>
                 )}
               </div>
             </div>
 
             {/* Right Header Buttons */}
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               
+              {/* Autosave Indicator */}
+              <div className="hidden md:flex items-center gap-1.5 shrink-0 bg-slate-900/10 border border-slate-800/50 rounded-xl px-2.5 py-1 text-[10px] text-slate-400">
+                {saveStatus === 'saving' && (
+                  <span className="flex items-center gap-1 text-[9px] text-indigo-400 font-semibold uppercase tracking-wider">
+                    <Loader2 className="w-3 h-3 animate-spin" />
+                    Saving...
+                  </span>
+                )}
+                {saveStatus === 'saved' && (
+                  <span className="flex items-center gap-1 text-[9px] text-emerald-500 font-bold uppercase tracking-wider">
+                    <Check className="w-3 h-3" />
+                    Saved
+                  </span>
+                )}
+                {saveStatus === 'error' && (
+                  <span className="text-[9px] text-rose-500 font-bold uppercase tracking-wider flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                    Error
+                  </span>
+                )}
+              </div>
+
               {/* Undo & Redo */}
-              <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-1 shrink-0 bg-slate-900/20 border border-slate-805/50 rounded-xl p-0.5">
                 <button
                   type="button"
                   onClick={undo}
                   disabled={pastStates.length === 0}
-                  className={`p-2 rounded-xl border transition-all ${
+                  className={`p-1.5 rounded-lg transition-all ${
                     pastStates.length === 0
-                      ? 'opacity-30 cursor-not-allowed border-transparent text-slate-500'
+                      ? 'opacity-30 cursor-not-allowed text-slate-500'
                       : workspaceTheme === 'dark'
-                      ? 'border-slate-800 bg-slate-900/40 text-slate-300 hover:text-white hover:bg-slate-800'
-                      : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      ? 'text-slate-350 hover:text-white hover:bg-slate-800/60'
+                      : 'text-slate-700 hover:bg-slate-200'
                   }`}
                   title="Undo (Ctrl+Z)"
                 >
@@ -1485,117 +1512,146 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                   type="button"
                   onClick={redo}
                   disabled={futureStates.length === 0}
-                  className={`p-2 rounded-xl border transition-all ${
+                  className={`p-1.5 rounded-lg transition-all ${
                     futureStates.length === 0
-                      ? 'opacity-30 cursor-not-allowed border-transparent text-slate-500'
+                      ? 'opacity-30 cursor-not-allowed text-slate-500'
                       : workspaceTheme === 'dark'
-                      ? 'border-slate-800 bg-slate-900/40 text-slate-300 hover:text-white hover:bg-slate-800'
-                      : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      ? 'text-slate-350 hover:text-white hover:bg-slate-800/60'
+                      : 'text-slate-700 hover:bg-slate-200'
                   }`}
                   title="Redo (Ctrl+Y)"
                 >
                   <Redo className="w-3.5 h-3.5" />
                 </button>
               </div>
+ 
+              {/* Adaptive View Switcher */}
+              <div className="flex items-center bg-slate-900/20 border border-slate-800/50 rounded-xl p-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setEditorViewMode('editor')}
+                  className={`px-2.5 py-1.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
+                    editorViewMode === 'editor'
+                      ? 'bg-indigo-600 text-white font-bold'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                  title="Editor Form Only"
+                >
+                  Form
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditorViewMode('split')}
+                  className={`hidden lg:block px-2.5 py-1.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
+                    editorViewMode === 'split'
+                      ? 'bg-indigo-600 text-white font-bold'
+                      : 'text-slate-455 hover:text-white'
+                  }`}
+                  title="Split Form + Preview"
+                >
+                  Split
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditorViewMode('preview')}
+                  className={`px-2.5 py-1.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
+                    editorViewMode === 'preview'
+                      ? 'bg-indigo-600 text-white font-bold'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                  title="Live Preview Only"
+                >
+                  Preview
+                </button>
+              </div>
 
-              {/* Version History Checkpoints Toggle */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsHistoryOpen(!isHistoryOpen);
-                  setIsAiOpen(false);
-                }}
-                className={`flex items-center gap-1 px-3 py-2 text-xs font-semibold rounded-xl border transition-all ${
-                  isHistoryOpen
-                    ? 'bg-indigo-600/10 border-indigo-500 text-indigo-400 shadow-md'
-                    : workspaceTheme === 'dark'
-                    ? 'border-slate-800 bg-slate-900/40 text-slate-400 hover:text-white hover:bg-slate-900'
-                    : 'border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                <History className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">History</span>
-              </button>
-
-              {/* Workspace Light/Dark Toggler */}
-              <button
-                type="button"
-                onClick={handleToggleTheme}
-                className={`p-2 rounded-xl border transition-all ${
-                  workspaceTheme === 'dark'
-                    ? 'border-slate-800 bg-slate-900/40 text-slate-400 hover:text-white'
-                    : 'border-slate-200 bg-slate-100 text-slate-600 hover:text-slate-900'
-                }`}
-                title="Toggle Workspace Theme"
-              >
-                {workspaceTheme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-slate-850" />}
-              </button>
-
-              {/* Compare Mode Toggle */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsCompareActive(!isCompareActive);
-                  setIsAiOpen(false);
-                  setIsHistoryOpen(false);
-                  // Auto-select comparison base if none chosen yet
-                  if (!compareBaseId) {
-                    const otherVer = versions.find(v => v.id !== resumeId);
-                    if (otherVer) {
-                      setCompareBaseId(otherVer.id);
-                    } else if (formData.history && formData.history.length > 0) {
-                      setCompareBaseId(formData.history[0].id);
+              {/* Compare, AI Co-Pilot, History, Theme (Desktop/Tablet) */}
+              <div className="hidden sm:flex items-center gap-1 bg-slate-900/20 border border-slate-805/50 rounded-xl p-0.5 shrink-0">
+                {/* Compare Mode */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCompareActive(!isCompareActive);
+                    setIsAiOpen(false);
+                    setIsHistoryOpen(false);
+                    if (!compareBaseId) {
+                      const otherVer = versions.find(v => v.id !== resumeId);
+                      if (otherVer) setCompareBaseId(otherVer.id);
+                      else if (formData.history && formData.history.length > 0) setCompareBaseId(formData.history[0].id);
                     }
-                  }
-                }}
-                className={`flex items-center gap-1 px-3 py-2 text-xs font-semibold rounded-xl border transition-all ${
-                  isCompareActive
-                    ? 'bg-indigo-600/10 border-indigo-500 text-indigo-400 shadow-md'
-                    : workspaceTheme === 'dark'
-                    ? 'border-slate-800 bg-slate-900/40 text-indigo-400 hover:bg-slate-900 hover:text-white'
-                    : 'border-slate-200 bg-slate-100 text-indigo-600 hover:bg-slate-200'
-                }`}
-                title="Compare structural versions side-by-side"
-              >
-                <GitPullRequest className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">Compare Mode</span>
-              </button>
+                  }}
+                  className={`p-1.5 rounded-lg transition-all ${
+                    isCompareActive
+                      ? 'bg-indigo-650 text-white shadow-md'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+                  }`}
+                  title="Compare Versions"
+                >
+                  <GitPullRequest className="w-3.5 h-3.5" />
+                </button>
 
-              {/* AI Co-Pilot Toggle */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsAiOpen(!isAiOpen);
-                  setIsHistoryOpen(false);
-                  setIsCompareActive(false);
-                }}
-                className={`flex items-center gap-1 px-3 py-2 text-xs font-semibold rounded-xl border transition-all ${
-                  isAiOpen 
-                    ? 'bg-indigo-600/10 border-indigo-500 text-indigo-400 shadow-md'
-                    : workspaceTheme === 'dark'
-                    ? 'border-slate-800 bg-slate-900/40 text-indigo-400 hover:bg-slate-900 hover:text-white'
-                    : 'border-slate-200 bg-slate-100 text-indigo-600 hover:bg-slate-200'
-                }`}
-              >
-                <Brain className="w-3.5 h-3.5" />
-                <span className="hidden md:inline">AI Co-Pilot</span>
-              </button>
+                {/* AI Co-Pilot */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAiOpen(!isAiOpen);
+                    setIsHistoryOpen(false);
+                    setIsCompareActive(false);
+                  }}
+                  className={`p-1.5 rounded-lg transition-all ${
+                    isAiOpen 
+                      ? 'bg-indigo-650 text-white shadow-md'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+                  }`}
+                  title="AI Co-Pilot"
+                >
+                  <Brain className="w-3.5 h-3.5" />
+                </button>
 
-              {/* Template Selector Dropdown */}
-              <div className="relative">
+                {/* History Checkpoints */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsHistoryOpen(!isHistoryOpen);
+                    setIsAiOpen(false);
+                    setIsCompareActive(false);
+                  }}
+                  className={`p-1.5 rounded-lg transition-all ${
+                    isHistoryOpen
+                      ? 'bg-indigo-650 text-white shadow-md'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+                  }`}
+                  title="Checkpoints History"
+                >
+                  <History className="w-3.5 h-3.5" />
+                </button>
+
+                {/* Theme switch */}
+                <button
+                  type="button"
+                  onClick={handleToggleTheme}
+                  className="p-1.5 rounded-lg text-slate-450 hover:text-white hover:bg-slate-800/40 transition-all"
+                  title="Toggle Light/Dark Theme"
+                >
+                  {workspaceTheme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-slate-700" />}
+                </button>
+              </div>
+
+              {/* Template dropdown selector */}
+              <div className="relative shrink-0">
                 <button
                   type="button"
                   onClick={() => setIsTemplateMenuOpen(!isTemplateMenuOpen)}
-                  className={`flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl border transition-all ${
+                  className={`flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-xl border transition-all ${
                     workspaceTheme === 'dark'
-                      ? 'border-slate-800 bg-slate-900/40 text-slate-300 hover:text-white'
-                      : 'border-slate-200 bg-slate-100 text-slate-700 hover:text-slate-950'
+                      ? 'border-slate-800 bg-slate-900/30 text-slate-300 hover:text-white'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:text-slate-950'
                   }`}
                 >
-                  <Sliders className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Template:</span>
-                  <span className="text-indigo-400 capitalize">{formData.templateId?.replace('-', ' ')}</span>
-                  <ChevronDown className="w-3 h-3 text-slate-400" />
+                  <Sliders className="w-3.5 h-3.5 text-slate-500" />
+                  <span className="hidden md:inline">Template:</span>
+                  <span className="text-indigo-400 capitalize truncate max-w-[80px]">{formData.templateId?.replace('-', ' ')}</span>
+                  <ChevronDown className="w-3 h-3 text-slate-500" />
                 </button>
                 {isTemplateMenuOpen && (
                   <div className={`absolute right-0 mt-2 w-48 rounded-2xl shadow-2xl border p-1.5 z-50 animate-fade-in ${
@@ -1619,9 +1675,9 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                           setIsTemplateMenuOpen(false);
                           toast.success(`Switched to ${tmpl.label} template!`);
                         }}
-                        className={`w-full text-left px-3.5 py-2 text-xs rounded-xl transition-all font-semibold ${
+                        className={`w-full text-left px-3 py-1.5 text-xs rounded-xl transition-all font-semibold ${
                           formData.templateId === tmpl.id
-                            ? 'bg-indigo-600 text-white'
+                            ? 'bg-indigo-600 text-white font-bold'
                             : workspaceTheme === 'dark'
                             ? 'text-slate-300 hover:bg-slate-800 hover:text-white'
                             : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
@@ -1639,50 +1695,69 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                 <button
                   type="button"
                   onClick={handleCompleteResume}
-                  className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-all duration-200 shadow-lg shadow-emerald-600/10 cursor-pointer shrink-0"
+                  className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-all duration-205 shadow-md shadow-emerald-600/10 cursor-pointer shrink-0"
                 >
                   <Check className="w-3.5 h-3.5" />
-                  Complete Resume
+                  <span className="hidden sm:inline font-bold">Complete</span>
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={handleRevertToDraft}
-                  className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border transition-all duration-200 cursor-pointer shrink-0 ${
+                  className={`flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all duration-205 cursor-pointer shrink-0 ${
                     workspaceTheme === 'dark'
-                      ? 'border-slate-800 bg-slate-900/40 text-slate-300 hover:text-white hover:bg-slate-800'
-                      : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      ? 'border-slate-800 bg-slate-900/35 text-slate-350 hover:text-white hover:bg-slate-800/70'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                   }`}
                 >
-                  Mark as Draft
+                  <span className="hidden sm:inline">Mark as Draft</span>
                 </button>
               )}
 
-              {/* DOCX Exporter Button */}
-              {isMounted && (
+              {/* Export Dropdown / Export Actions */}
+              <div className="flex items-center gap-1">
+                {isMounted && (
+                  <button
+                    type="button"
+                    disabled={isExportingDocx}
+                    onClick={() => handleExportDocx(formData)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all duration-200 disabled:opacity-50 cursor-pointer ${
+                      workspaceTheme === 'dark'
+                        ? 'border-slate-800 bg-slate-900/20 text-slate-300 hover:text-white hover:bg-slate-900/65'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    {isExportingDocx ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-450" />
+                    ) : (
+                      <FileText className="w-3.5 h-3.5 text-blue-450" />
+                    )}
+                    <span className="hidden md:inline font-semibold">{isExportingDocx ? 'Exporting...' : 'Export DOCX'}</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
-                  disabled={isExportingDocx}
-                  onClick={() => handleExportDocx(formData)}
-                  className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white bg-slate-900 border border-slate-800 hover:bg-slate-850 rounded-xl transition-all duration-200 shadow-md disabled:opacity-50 cursor-pointer"
+                  onClick={handleExportPdf}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-white bg-gradient-to-r from-indigo-650 to-indigo-750 hover:from-indigo-600 hover:to-indigo-700 rounded-xl transition-all duration-200 shadow-md shadow-indigo-600/10 cursor-pointer"
                 >
-                  {isExportingDocx ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-400" />
-                  ) : (
-                    <FileText className="w-3.5 h-3.5 text-blue-400" />
-                  )}
-                  {isExportingDocx ? 'Exporting...' : 'Export DOCX'}
+                  <Download className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">Export PDF</span>
                 </button>
-              )}
+              </div>
 
-              {/* PDF Exporter Button */}
+              {/* Mobile Preview Toggle */}
               <button
                 type="button"
-                onClick={handleExportPdf}
-                className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl transition-all duration-200 shadow-lg shadow-indigo-600/10 cursor-pointer"
+                onClick={() => setIsMobilePreviewOpen(true)}
+                className={`md:hidden flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-xl border transition-all ${
+                  workspaceTheme === 'dark'
+                    ? 'border-slate-800 bg-slate-900/40 text-slate-350 hover:text-white hover:bg-slate-800/80'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                }`}
               >
-                <Download className="w-3.5 h-3.5" />
-                Export PDF
+                <Eye className="w-3.5 h-3.5 text-indigo-400" />
+                <span className="hidden sm:inline">Preview</span>
               </button>
 
               {/* Logout Button */}
@@ -1691,14 +1766,14 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                 onClick={async () => {
                   await logout();
                 }}
-                className={`p-2 rounded-xl border transition-all ${
+                className={`p-1.5 rounded-xl border transition-all ${
                   workspaceTheme === 'dark'
-                    ? 'border-slate-800 bg-slate-900/40 text-slate-400 hover:text-white hover:bg-rose-900/20 hover:border-rose-900/50'
-                    : 'border-slate-200 bg-slate-100 text-slate-600 hover:text-slate-900 hover:bg-rose-50 hover:border-rose-200'
+                    ? 'border-slate-800 bg-slate-900/40 text-slate-400 hover:text-white hover:bg-rose-950/20 hover:border-rose-900/40'
+                    : 'border-slate-200 bg-slate-50 text-slate-650 hover:text-slate-900 hover:bg-rose-50'
                 }`}
                 title="Sign Out"
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <LogOut className="w-3.5 h-3.5 text-rose-550" />
               </button>
 
             </div>
@@ -1713,120 +1788,215 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
           {/* ==========================================
              LEFT SIDEBAR: SECTIONS LIST & DND ORDERING
              ========================================== */}
-          <div className={`w-[240px] shrink-0 border-r flex flex-col justify-between hidden lg:flex transition-colors ${
+          <div className={`shrink-0 border-r flex flex-col justify-between hidden lg:flex transition-all duration-300 ${
+            isSidebarCollapsed ? 'w-[76px]' : 'w-[260px]'
+          } ${
             workspaceTheme === 'dark' ? 'border-slate-900 bg-slate-950' : 'border-slate-200 bg-white'
           }`}>
-            <div className="p-4 flex-grow flex flex-col overflow-y-auto">
-              <h2 className={`text-xxs font-bold uppercase tracking-wider mb-4 px-2 ${
-                workspaceTheme === 'dark' ? 'text-slate-500' : 'text-slate-400'
-              }`}>
-                Resume Sections
-              </h2>
+            <div className={`p-4 flex-grow flex flex-col overflow-y-auto ${isSidebarCollapsed ? 'items-center px-2' : ''}`}>
+              
+              <div className="flex items-center justify-between mb-4 px-2 w-full">
+                {!isSidebarCollapsed && (
+                  <h2 className={`text-[10px] font-bold uppercase tracking-wider ${
+                    workspaceTheme === 'dark' ? 'text-slate-500' : 'text-slate-400'
+                  }`}>
+                    Resume Sections
+                  </h2>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+                  className={`p-1.5 rounded-lg border transition-all text-slate-400 hover:text-white mx-auto lg:mx-0 ${
+                    workspaceTheme === 'dark' 
+                      ? 'border-slate-800 bg-slate-900/30 hover:bg-slate-800' 
+                      : 'border-slate-200 bg-slate-50 hover:bg-slate-105'
+                  }`}
+                  title={isSidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
+                >
+                  <Sliders className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {!isSidebarCollapsed && (
+                <div className="mb-4 px-2 space-y-1.5 bg-indigo-500/5 border border-indigo-500/10 p-3 rounded-2xl">
+                  <div className="flex justify-between items-center text-[10px] font-bold text-slate-405">
+                    <span>COMPLETION</span>
+                    <span className="text-indigo-400">{getCoreCompletionPercentage()}%</span>
+                  </div>
+                  <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-gradient-to-r from-indigo-500 to-indigo-400 transition-all duration-350"
+                      style={{ width: `${getCoreCompletionPercentage()}%` }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {!isSidebarCollapsed && (
+                <div className="relative mb-3.5 px-1">
+                  <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Search sections..."
+                    value={sectionSearch}
+                    onChange={(e) => setSectionSearch(e.target.value)}
+                    className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-slate-900/30 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+                  />
+                </div>
+              )}
 
               <DndContext
                 sensors={dndSensors}
                 collisionDetection={closestCenter}
                 onDragEnd={handleSectionDragEnd}
               >
-                <SortableContext items={formData.sectionOrder || initialOrder} strategy={verticalListSortingStrategy}>
-                  <div className="space-y-1">
-                    {(formData.sectionOrder || initialOrder).map((secKey) => {
-                      const isSelected = activeSection === secKey;
+                <SortableContext 
+                  items={
+                    (formData.sectionOrder || initialOrder).filter(secKey => {
                       const customSectionsAny = formData.customSections as any;
                       const label = secKey.startsWith('custom_')
                         ? (customSectionsAny?.[secKey]?.title || 'Custom Section')
                         : (sectionLabels[secKey] || secKey);
-                      const isVisible = formData.visibleSections?.[secKey as keyof typeof formData.visibleSections] ?? true;
-                      const complete = secKey.startsWith('custom_')
-                        ? !!(customSectionsAny?.[secKey]?.items?.length > 0)
-                        : isSectionComplete(secKey);
+                      return label.toLowerCase().includes(sectionSearch.toLowerCase());
+                    })
+                  } 
+                  strategy={verticalListSortingStrategy}
+                >
+                  <div className="space-y-1">
+                    {(formData.sectionOrder || initialOrder)
+                      .filter(secKey => {
+                        const customSectionsAny = formData.customSections as any;
+                        const label = secKey.startsWith('custom_')
+                          ? (customSectionsAny?.[secKey]?.title || 'Custom Section')
+                          : (sectionLabels[secKey] || secKey);
+                        return label.toLowerCase().includes(sectionSearch.toLowerCase());
+                      })
+                      .map((secKey) => {
+                        const isSelected = activeSection === secKey;
+                        const customSectionsAny = formData.customSections as any;
+                        const label = secKey.startsWith('custom_')
+                          ? (customSectionsAny?.[secKey]?.title || 'Custom Section')
+                          : (sectionLabels[secKey] || secKey);
+                        const isVisible = formData.visibleSections?.[secKey as keyof typeof formData.visibleSections] ?? true;
+                        const complete = secKey.startsWith('custom_')
+                          ? !!(customSectionsAny?.[secKey]?.items?.length > 0)
+                          : isSectionComplete(secKey);
 
-                      return (
-                        <SortableSectionItem
-                          key={secKey}
-                          secKey={secKey}
-                          label={label}
-                          isSelected={isSelected}
-                          isVisible={isVisible}
-                          complete={complete}
-                          theme={workspaceTheme}
-                          onSelect={() => setActiveSection(secKey)}
-                          onToggleVisibility={() => {
-                            setValue(`visibleSections.${secKey as keyof typeof formData.visibleSections}`, !isVisible);
-                            toast.info(`${label} visibility updated!`);
-                          }}
-                          onDelete={secKey !== 'personalInfo' ? () => handleDeleteSection(secKey) : undefined}
-                        />
-                      );
-                    })}
+                        return (
+                          <SortableSectionItem
+                            key={secKey}
+                            secKey={secKey}
+                            label={label}
+                            isSelected={isSelected}
+                            isVisible={isVisible}
+                            complete={complete}
+                            theme={workspaceTheme}
+                            onSelect={() => setActiveSection(secKey)}
+                            onToggleVisibility={() => {
+                              setValue(`visibleSections.${secKey as keyof typeof formData.visibleSections}`, !isVisible);
+                              toast.info(`${label} visibility updated!`);
+                            }}
+                            onDelete={secKey !== 'personalInfo' ? () => handleDeleteSection(secKey) : undefined}
+                            collapsed={isSidebarCollapsed}
+                          />
+                        );
+                      })}
                   </div>
                 </SortableContext>
               </DndContext>
 
               {/* Add Section Dropdown */}
-              <div className="relative mt-4">
-                <button
-                  type="button"
-                  onClick={() => setIsAddSectionMenuOpen(!isAddSectionMenuOpen)}
-                  className={`w-full flex items-center justify-center gap-1.5 py-2 text-xxs font-bold uppercase tracking-wider rounded-xl border transition-all ${
-                    workspaceTheme === 'dark'
-                      ? 'border-dashed border-slate-800 text-slate-400 hover:border-indigo-500/50 hover:text-indigo-400 bg-slate-950 hover:bg-indigo-950/10'
-                      : 'border-dashed border-slate-200 text-slate-500 hover:border-indigo-500/50 hover:text-indigo-600 bg-white hover:bg-indigo-50/10'
-                  }`}
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Add Section
-                </button>
-                {isAddSectionMenuOpen && (
-                  <div className={`absolute bottom-full left-0 mb-2 w-full rounded-2xl shadow-2xl border p-1.5 z-50 animate-fade-in ${
-                    workspaceTheme === 'dark' ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
-                  }`}>
-                    <div className="px-2.5 py-1.5 border-b border-slate-800/40 mb-1">
-                      <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Available Sections</span>
+              {!isSidebarCollapsed ? (
+                <div className="relative mt-4">
+                  <button
+                    type="button"
+                    onClick={() => setIsAddSectionMenuOpen(!isAddSectionMenuOpen)}
+                    className={`w-full flex items-center justify-center gap-1.5 py-2 text-xxs font-bold uppercase tracking-wider rounded-xl border transition-all ${
+                      workspaceTheme === 'dark'
+                        ? 'border-dashed border-slate-800 text-slate-400 hover:border-indigo-500/50 hover:text-indigo-400 bg-slate-950 hover:bg-indigo-950/10'
+                        : 'border-dashed border-slate-200 text-slate-505 hover:border-indigo-500/50 hover:text-indigo-600 bg-white hover:bg-indigo-50/10'
+                    }`}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add Section
+                  </button>
+                  {isAddSectionMenuOpen && (
+                    <div className={`absolute bottom-full left-0 mb-2 w-full rounded-2xl shadow-2xl border p-1.5 z-50 animate-fade-in ${
+                      workspaceTheme === 'dark' ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
+                    }`}>
+                      <div className="px-2.5 py-1.5 border-b border-slate-800/40 mb-1">
+                        <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Available Sections</span>
+                      </div>
+                      <div className="max-h-48 overflow-y-auto space-y-0.5 custom-scrollbar">
+                        {allStandardSections
+                          .filter(sec => !formData.sectionOrder?.includes(sec.key))
+                          .map((sec) => (
+                            <button
+                              key={sec.key}
+                              type="button"
+                              onClick={() => handleAddStandardSection(sec.key)}
+                              className={`w-full text-left block px-3 py-1.5 text-xs rounded-xl transition-all font-semibold ${
+                                workspaceTheme === 'dark'
+                                  ? 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+                              }`}
+                            >
+                              {sec.label}
+                            </button>
+                          ))}
+                        
+                        <button
+                          type="button"
+                          onClick={handleAddCustomSection}
+                          className={`w-full text-left block px-3 py-1.5 text-xs rounded-xl transition-all font-bold text-indigo-400 hover:bg-indigo-500/10`}
+                        >
+                          + Custom Section
+                        </button>
+                      </div>
                     </div>
-                    <div className="max-h-48 overflow-y-auto space-y-0.5">
-                      {allStandardSections
-                        .filter(sec => !formData.sectionOrder?.includes(sec.key))
-                        .map((sec) => (
-                          <button
-                            key={sec.key}
-                            type="button"
-                            onClick={() => handleAddStandardSection(sec.key)}
-                            className={`w-full text-left block px-3 py-1.5 text-xs rounded-xl transition-all font-semibold ${
-                              workspaceTheme === 'dark'
-                                ? 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                                : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
-                            }`}
-                          >
-                            {sec.label}
-                          </button>
-                        ))}
-                      
-                      <button
-                        type="button"
-                        onClick={handleAddCustomSection}
-                        className={`w-full text-left block px-3 py-1.5 text-xs rounded-xl transition-all font-bold text-indigo-400 hover:bg-indigo-500/10`}
-                      >
-                        + Custom Section
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              ) : (
+                <div className="relative mt-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSidebarCollapsed(false);
+                      setIsAddSectionMenuOpen(true);
+                    }}
+                    className={`flex items-center justify-center w-11 h-11 rounded-xl border transition-all ${
+                      workspaceTheme === 'dark'
+                        ? 'border-dashed border-slate-800 text-slate-400 hover:border-indigo-500 bg-slate-950 hover:bg-indigo-950/20'
+                        : 'border-dashed border-slate-200 text-slate-500 hover:border-indigo-500 bg-white hover:bg-indigo-50/20'
+                    }`}
+                    title="Add Section"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className={`p-4 border-t ${workspaceTheme === 'dark' ? 'border-slate-900' : 'border-slate-200'}`}>
-              <div className="flex items-center justify-between text-xxs text-slate-500">
-                <span>Auto Save Enabled</span>
+              <div className={`flex items-center text-xxs text-slate-505 ${isSidebarCollapsed ? 'justify-center' : 'justify-between'}`}>
+                {!isSidebarCollapsed && <span>Auto Save Enabled</span>}
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               </div>
             </div>
           </div>
 
           {/* ==========================================
+             MAIN EDITOR + PREVIEW WORKSPACE
+             ========================================== */}
+          <div className="flex-grow flex items-stretch overflow-hidden min-w-0 relative">
+
+          {/* ==========================================
              CENTER PANEL: FORM EDITOR (ACTIVE SECTION ONLY)
              ========================================== */}
-          <div className="flex-grow flex flex-col overflow-y-auto max-h-[calc(100vh-64px)] px-4 sm:px-6 py-6 border-r border-slate-900 bg-slate-900/10">
+          {(editorViewMode === 'editor' || editorViewMode === 'split') && (
+            <div className={`flex flex-col overflow-y-auto max-h-[calc(100vh-64px)] px-4 sm:px-6 py-6 border-r border-slate-900/40 bg-slate-905/5 transition-all duration-300 ${
+              editorViewMode === 'split' ? 'w-full lg:w-[48%] xl:w-[50%]' : 'w-full flex-grow'
+            }`}>
             <div className="max-w-2xl mx-auto w-full flex-grow flex flex-col justify-between">
               
               {/* Form Content Area */}
@@ -2084,39 +2254,43 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                       </span>
                     </div>
 
-                    {/* Render corresponding form */}
-                    <div className="animate-fade-in duration-200">
-                      {activeSection === 'personalInfo' && <PersonalInfoForm />}
-                      {activeSection === 'summary' && <SummaryForm />}
-                      {activeSection === 'workExperience' && <ExperienceForm />}
-                      {activeSection === 'education' && <EducationForm />}
-                      {activeSection === 'projects' && <ProjectsForm />}
-                      {activeSection === 'skills' && <SkillsForm />}
-                      {activeSection === 'certificates' && <CertificatesForm />}
-                      {activeSection === 'achievements' && <AchievementsForm />}
-                      {activeSection.startsWith('custom_') && <CustomSectionForm sectionId={activeSection} />}
+                    {/* Render corresponding form wrapped in premium glassmorphic card */}
+                    <div className="glass-card-premium p-6 sm:p-8 border border-slate-900/40 bg-slate-950/20 backdrop-blur-md relative z-10">
+                      <div className="animate-fade-in duration-200">
+                        {activeSection === 'personalInfo' && <PersonalInfoForm />}
+                        {activeSection === 'summary' && <SummaryForm />}
+                        {activeSection === 'workExperience' && <ExperienceForm />}
+                        {activeSection === 'education' && <EducationForm />}
+                        {activeSection === 'projects' && <ProjectsForm />}
+                        {activeSection === 'skills' && <SkillsForm />}
+                        {activeSection === 'certificates' && <CertificatesForm />}
+                        {activeSection === 'achievements' && <AchievementsForm />}
+                        {activeSection.startsWith('custom_') && <CustomSectionForm sectionId={activeSection} />}
+                      </div>
                     </div>
                   </>
                 )}
 
               </div>
 
-              {/* Form Footer Navigation Controls */}
+              {/* Sticky Form Footer Navigation Controls */}
               {isOnboardingActive ? (
                 /* Customized Onboarding Footer */
                 onboardingStep !== 'welcome' && activeSection !== 'finalReview' && (
-                  <div className={`flex items-center justify-between mt-10 pt-4 border-t ${
-                    workspaceTheme === 'dark' ? 'border-slate-900' : 'border-slate-200'
+                  <div className={`sticky bottom-0 z-20 flex items-center justify-between mt-8 py-3.5 px-5 border rounded-2xl backdrop-blur-md transition-all shadow-lg ${
+                    workspaceTheme === 'dark' 
+                      ? 'border-slate-900 bg-slate-950/90 shadow-slate-950/20' 
+                      : 'border-slate-200 bg-white/95 shadow-slate-200/10'
                   }`}>
                     {/* Previous step button */}
                     {onboardingStep === 'education' ? (
                       <button
                         type="button"
                         onClick={handleSkipOnboarding}
-                        className={`flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl border transition-all ${
+                        className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border transition-all ${
                           workspaceTheme === 'dark'
-                            ? 'border-slate-800 bg-slate-900/40 text-slate-400 hover:text-white'
-                            : 'border-slate-200 bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            ? 'border-slate-800 bg-slate-900/40 text-slate-400 hover:text-white hover:bg-slate-850'
+                            : 'border-slate-200 bg-slate-100 text-slate-650 hover:bg-slate-200'
                         }`}
                       >
                         <X className="w-3.5 h-3.5" />
@@ -2131,14 +2305,14 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                             updateOnboardingStep(ONBOARDING_STEPS[idx - 1].step);
                           }
                         }}
-                        className={`flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl border transition-all ${
+                        className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border transition-all ${
                           workspaceTheme === 'dark'
-                            ? 'border-slate-800 bg-slate-900/40 text-slate-300 hover:text-white'
+                            ? 'border-slate-800 bg-slate-900/40 text-slate-300 hover:text-white hover:bg-slate-850'
                             : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200'
                         }`}
                       >
                         <ChevronLeft className="w-4 h-4" />
-                        Previous: {ONBOARDING_STEPS[ONBOARDING_STEPS.findIndex(s => s.step === onboardingStep) - 1].label}
+                        Prev: {ONBOARDING_STEPS[ONBOARDING_STEPS.findIndex(s => s.step === onboardingStep) - 1].label}
                       </button>
                     )}
 
@@ -2164,7 +2338,7 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                       <button
                         type="button"
                         onClick={() => updateOnboardingStep('finalReview')}
-                        className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl transition-all shadow-md shadow-indigo-600/10 cursor-pointer"
+                        className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-650 hover:bg-indigo-500 rounded-xl transition-all shadow-md shadow-indigo-650/15 cursor-pointer"
                       >
                         Next: Final Review
                         <ChevronRight className="w-4 h-4" />
@@ -2178,7 +2352,7 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                             updateOnboardingStep(ONBOARDING_STEPS[idx + 1].step);
                           }
                         }}
-                        className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl transition-all shadow-md shadow-indigo-600/10 cursor-pointer"
+                        className="flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-650 hover:bg-indigo-500 rounded-xl transition-all shadow-md shadow-indigo-650/15 cursor-pointer"
                       >
                         Next: {ONBOARDING_STEPS[ONBOARDING_STEPS.findIndex(s => s.step === onboardingStep) + 1].label}
                         <ChevronRight className="w-4 h-4" />
@@ -2188,23 +2362,25 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                 )
               ) : (
                 /* Standard Form Footer Controls */
-                <div className={`flex items-center justify-between mt-10 pt-4 border-t ${
-                  workspaceTheme === 'dark' ? 'border-slate-900' : 'border-slate-200'
+                <div className={`sticky bottom-0 z-20 flex flex-wrap gap-4 items-center justify-between mt-8 py-3.5 px-5 border rounded-2xl backdrop-blur-md transition-all shadow-lg ${
+                  workspaceTheme === 'dark' 
+                    ? 'border-slate-900 bg-slate-950/90 shadow-slate-950/20' 
+                    : 'border-slate-200 bg-white/95 shadow-slate-200/10'
                 }`}>
                   <button
                     type="button"
                     onClick={handlePrevSection}
                     disabled={currentIdx === 0}
-                    className={`flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl border transition-all ${
+                    className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border transition-all ${
                       currentIdx === 0
                         ? 'opacity-30 cursor-not-allowed border-transparent text-slate-500'
                         : workspaceTheme === 'dark'
-                        ? 'border-slate-800 bg-slate-900/40 text-slate-300 hover:text-white'
-                        : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        ? 'border-slate-800 bg-slate-900/40 text-slate-350 hover:text-white hover:bg-slate-850'
+                        : 'border-slate-205 bg-slate-105 text-slate-755 hover:bg-slate-200'
                     }`}
                   >
                     <ChevronLeft className="w-4 h-4" />
-                    Previous Section
+                    Previous
                   </button>
 
                   <div className="flex items-center gap-1.5">
@@ -2223,35 +2399,61 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                     ))}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleNextSection}
-                    disabled={currentIdx === activeOrder.length - 1}
-                    className={`flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl border transition-all ${
-                      currentIdx === activeOrder.length - 1
-                        ? 'opacity-30 cursor-not-allowed border-transparent text-slate-500'
-                        : workspaceTheme === 'dark'
-                        ? 'border-slate-800 bg-slate-900/40 text-slate-300 hover:text-white'
-                        : 'border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200'
-                    }`}
-                  >
-                    Next Section
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCreateAiImprovedVersion}
+                      disabled={isAiImproving}
+                      className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-amber-400 bg-amber-500/10 hover:bg-amber-600 hover:text-white border border-amber-500/20 rounded-xl transition-all cursor-pointer shadow-sm animate-pulse"
+                      title="AI will optimize your entire resume phrasing and layout"
+                    >
+                      {isAiImproving ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          Improving...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+                          Improve with AI
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleNextSection}
+                      disabled={currentIdx === activeOrder.length - 1}
+                      className={`flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border transition-all ${
+                        currentIdx === activeOrder.length - 1
+                          ? 'opacity-30 cursor-not-allowed border-transparent text-slate-500'
+                          : workspaceTheme === 'dark'
+                          ? 'border-slate-800 bg-slate-900/40 text-slate-300 hover:text-white hover:bg-slate-850'
+                          : 'border-slate-205 bg-slate-105 text-slate-755 hover:bg-slate-200'
+                      }`}
+                    >
+                      Next
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               )}
 
             </div>
           </div>
-
+          )}
+ 
           {/* ==========================================
              RIGHT PANEL: PREVIEW / COMPARE WORKSPACE
              ========================================== */}
-          {isCompareActive ? (
-            /* ==========================================
-               COMPARE MODE WORKSPACE
-               ========================================== */
-            <div className="flex-grow lg:w-[48%] xl:w-[52%] bg-slate-950 p-6 overflow-y-auto max-h-[calc(100vh-64px)] hidden md:flex flex-col gap-6 select-none border-l border-slate-900">
+          {(editorViewMode === 'preview' || editorViewMode === 'split') && (
+            isCompareActive ? (
+              /* ==========================================
+                 COMPARE MODE WORKSPACE
+                 ========================================== */
+              <div className={`bg-slate-950 p-6 overflow-y-auto max-h-[calc(100vh-64px)] flex flex-col gap-6 select-none border-l border-slate-900 transition-all duration-300 ${
+                editorViewMode === 'split' ? 'w-full lg:w-[52%] xl:w-[50%]' : 'w-full flex-grow'
+              } ${editorViewMode === 'preview' ? 'flex' : 'hidden md:flex'}`}>
               {/* Compare Control Bar */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 bg-slate-900/40 border border-slate-900 p-4 rounded-2xl w-full sticky top-0 z-20 backdrop-blur-md">
                 <div className="flex items-center gap-3">
@@ -2449,73 +2651,182 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                 </div>
               )}
             </div>
-          ) : (
-            /* ==========================================
-               STANDARD LIVE PREVIEW WORKSPACE
-               ========================================== */
-            <div className="flex-grow lg:w-[48%] xl:w-[52%] bg-slate-900/15 p-6 overflow-y-auto max-h-[calc(100vh-64px)] hidden md:flex flex-col items-center justify-start gap-4 select-none">
-              {/* Zoom controls */}
-              <div className={`flex items-center gap-2 px-3 py-1 rounded-xl border backdrop-blur-md sticky top-0 z-20 shadow-sm ${
-                workspaceTheme === 'dark' ? 'bg-slate-950/80 border-slate-900 text-white' : 'bg-white/80 border-slate-200 text-slate-900'
+            ) : (
+              /* ==========================================
+                 STANDARD LIVE PREVIEW WORKSPACE
+                 ========================================== */
+              <div className={`bg-slate-900/5 p-6 overflow-y-auto max-h-[calc(100vh-64px)] flex flex-col items-center justify-start gap-4 select-none border-l border-slate-900/40 transition-all duration-300 ${
+                editorViewMode === 'split' ? 'w-full lg:w-[52%] xl:w-[50%]' : 'w-full flex-grow'
+              } ${editorViewMode === 'preview' ? 'flex' : 'hidden md:flex'}`}>
+              {/* Zoom and Preview Control Bar */}
+              <div className={`flex items-center justify-between gap-3 w-full max-w-[800px] px-3.5 py-2 rounded-2xl border backdrop-blur-md sticky top-0 z-20 shadow-md transition-all ${
+                workspaceTheme === 'dark' ? 'bg-slate-950/85 border-slate-900 text-white' : 'bg-white/95 border-slate-200 text-slate-950 shadow-slate-200/5'
               }`}>
-                <button
-                  type="button"
-                  onClick={() => setZoomScale(prev => Math.max(0.5, prev - 0.1))}
-                  className="p-1 rounded hover:bg-indigo-500/10 text-slate-400 hover:text-indigo-400 transition-colors"
-                  title="Zoom Out"
-                >
-                  <ZoomOut className="w-3.5 h-3.5" />
-                </button>
-                <span className="text-[10px] font-bold font-mono text-slate-400 w-12 text-center">
-                  {Math.round(zoomScale * 100)}%
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setZoomScale(prev => Math.min(1.5, prev + 0.1))}
-                  className="p-1 rounded hover:bg-indigo-500/10 text-slate-400 hover:text-indigo-400 transition-colors"
-                  title="Zoom In"
-                >
-                  <ZoomIn className="w-3.5 h-3.5" />
-                </button>
-                <div className="h-3.5 w-[1px] bg-slate-800/40 mx-1" />
-                <button
-                  type="button"
-                  onClick={() => setZoomScale(1.0)}
-                  className="px-2 py-0.5 text-[9px] font-bold text-indigo-400 hover:text-indigo-300 transition-colors"
-                  title="Reset Zoom"
-                >
-                  Reset
-                </button>
+                {/* Left side: Zoom Controls */}
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setZoomScale(prev => Math.max(0.5, prev - 0.1))}
+                    className="p-1 rounded hover:bg-slate-800/60 text-slate-400 hover:text-white transition-colors"
+                    title="Zoom Out"
+                  >
+                    <ZoomOut className="w-3.5 h-3.5" />
+                  </button>
+                  <span className="text-[10px] font-bold font-mono text-slate-405 w-10 text-center">
+                    {Math.round(zoomScale * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setZoomScale(prev => Math.min(1.5, prev + 0.1))}
+                    className="p-1 rounded hover:bg-slate-800/60 text-slate-400 hover:text-white transition-colors"
+                    title="Zoom In"
+                  >
+                    <ZoomIn className="w-3.5 h-3.5" />
+                  </button>
+                  <div className="h-3.5 w-[1px] bg-slate-800/60 mx-1" />
+                  <button
+                    type="button"
+                    onClick={() => setZoomScale(1.0)}
+                    className="px-2 py-0.5 text-[9px] font-extrabold text-indigo-400 hover:text-indigo-305 transition-colors uppercase tracking-wider"
+                  >
+                    Reset
+                  </button>
+                </div>
+
+                {/* Right side: Quick Template Selector */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 hidden sm:inline">Active Style:</span>
+                  <select
+                    value={formData.templateId}
+                    onChange={(e) => {
+                      setValue('templateId', e.target.value as any);
+                      toast.success(`Style updated to: ${e.target.value}`);
+                    }}
+                    className="bg-slate-900 border border-slate-800 rounded-lg px-2 py-1 text-[10px] font-bold text-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  >
+                    <option value="ats">ATS Friendly</option>
+                    <option value="tech">Developer & Tech</option>
+                    <option value="executive">Executive Portfolio</option>
+                    <option value="modern">Modern Design</option>
+                    <option value="minimal">Minimalist Clean</option>
+                    <option value="creative">Creative Accent</option>
+                    <option value="modern-minimalist">Minimalist (Legacy)</option>
+                    <option value="professional">Professional (Legacy)</option>
+                  </select>
+                </div>
               </div>
 
-              {/* Scale Wrapper */}
+              {/* Scale Wrapper with premium A4 paper shadows */}
               <div
-                className="w-full max-w-[800px] shrink-0 origin-top transition-transform duration-200"
+                className="w-full max-w-[800px] shrink-0 origin-top transition-transform duration-200 p-1 rounded-2xl bg-transparent"
                 style={{ transform: `scale(${zoomScale})` }}
               >
-                <LivePreview data={formData} />
+                <div className="paper-shadow border border-slate-900/35 rounded-xl bg-white overflow-hidden">
+                  <LivePreview data={formData} />
+                </div>
+              </div>
+            </div>
+          ) )}
+
+          </div>
+
+          {/* ==========================================
+             DESKTOP PERSISTENT AI PANEL
+             ========================================== */}
+          {isAiOpen && (
+            <div className={`hidden lg:flex shrink-0 w-[380px] border-l flex-col transition-colors ${
+              workspaceTheme === 'dark' ? 'bg-slate-950 border-slate-900 text-white' : 'bg-white border-slate-200 text-slate-955'
+            }`}>
+              <div className={`flex items-center justify-between p-4 border-b shrink-0 ${
+                workspaceTheme === 'dark' ? 'border-slate-900 bg-slate-950/40' : 'border-slate-100 bg-slate-50'
+              }`}>
+                <div className="flex items-center gap-2">
+                  <Brain className="w-4 h-4 text-indigo-400" />
+                  <h3 className="text-sm font-bold tracking-tight">AI Co-Pilot Assistant</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsAiOpen(false)}
+                  className="p-1 rounded-lg hover:bg-slate-800/60 text-slate-400 hover:text-white transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex-grow overflow-y-auto p-5">
+                <AIPanel onSaveTailoredVersion={handleSaveTailoredVersion} activeSection={activeSection} />
               </div>
             </div>
           )}
 
           {/* ==========================================
-             AI ASSISTANT DRAWER PANEL
+             TABLET COLLAPSIBLE SIDE PANEL & MOBILE BOTTOM SHEET
              ========================================== */}
           <AnimatePresence>
             {isAiOpen && (
-              <motion.div
-                initial={{ x: '100%' }}
-                animate={{ x: 0 }}
-                exit={{ x: '100%' }}
-                transition={{ type: 'spring', damping: 25, stiffness: 220 }}
-                className={`fixed top-16 right-0 bottom-0 z-30 w-[420px] max-w-full shadow-2xl border-l backdrop-blur-xl flex flex-col ${
-                  workspaceTheme === 'dark' ? 'bg-slate-950/95 border-slate-900' : 'bg-white/95 border-slate-200'
-                }`}
-              >
-                <div className="flex-grow overflow-y-auto p-5">
-                  <AIPanel onSaveTailoredVersion={handleSaveTailoredVersion} />
-                </div>
-              </motion.div>
+              <>
+                {/* TABLET PANEL */}
+                <motion.div
+                  initial={{ x: '100%' }}
+                  animate={{ x: 0 }}
+                  exit={{ x: '100%' }}
+                  transition={{ type: 'spring', damping: 25, stiffness: 220 }}
+                  className={`fixed top-16 right-0 bottom-0 z-30 w-[380px] max-w-full shadow-2xl border-l backdrop-blur-xl flex flex-col transition-colors hidden md:flex lg:hidden ${
+                    workspaceTheme === 'dark' ? 'bg-slate-950/95 border-slate-900 text-white' : 'bg-white/95 border-slate-200 text-slate-955'
+                  }`}
+                >
+                  <div className={`flex items-center justify-between p-4 border-b shrink-0 ${
+                    workspaceTheme === 'dark' ? 'border-slate-900 bg-slate-950/40' : 'border-slate-100 bg-slate-50'
+                  }`}>
+                    <div className="flex items-center gap-2">
+                      <Brain className="w-4 h-4 text-indigo-400" />
+                      <h3 className="text-sm font-bold tracking-tight">AI Co-Pilot Assistant</h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsAiOpen(false)}
+                      className="p-1 rounded-lg hover:bg-slate-800/60 text-slate-400 hover:text-white transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex-grow overflow-y-auto p-5">
+                    <AIPanel onSaveTailoredVersion={handleSaveTailoredVersion} activeSection={activeSection} />
+                  </div>
+                </motion.div>
+
+                {/* MOBILE BOTTOM SHEET */}
+                <motion.div
+                  initial={{ y: '100%' }}
+                  animate={{ y: 0 }}
+                  exit={{ y: '100%' }}
+                  transition={{ type: 'spring', damping: 25, stiffness: 220 }}
+                  className={`fixed bottom-0 inset-x-0 z-30 h-[80vh] rounded-t-3xl shadow-2xl border-t backdrop-blur-xl flex flex-col transition-colors flex md:hidden ${
+                    workspaceTheme === 'dark' ? 'bg-slate-950/95 border-slate-900 text-white' : 'bg-white/95 border-slate-200 text-slate-955'
+                  }`}
+                >
+                  <div className="flex justify-center py-2 shrink-0">
+                    <div className="w-12 h-1.5 rounded-full bg-slate-800" />
+                  </div>
+                  <div className={`flex items-center justify-between p-4 border-b shrink-0 ${
+                    workspaceTheme === 'dark' ? 'border-slate-900 bg-slate-950/40' : 'border-slate-100 bg-slate-50'
+                  }`}>
+                    <div className="flex items-center gap-2">
+                      <Brain className="w-4 h-4 text-indigo-400" />
+                      <h3 className="text-sm font-bold tracking-tight">AI Co-Pilot Assistant</h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsAiOpen(false)}
+                      className="p-1 rounded-lg hover:bg-slate-800/60 text-slate-400 hover:text-white transition-colors"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <div className="flex-grow overflow-y-auto p-5">
+                    <AIPanel onSaveTailoredVersion={handleSaveTailoredVersion} activeSection={activeSection} />
+                  </div>
+                </motion.div>
+              </>
             )}
           </AnimatePresence>
 
@@ -2529,7 +2840,7 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                 animate={{ x: 0 }}
                 exit={{ x: '100%' }}
                 transition={{ type: 'spring', damping: 25, stiffness: 220 }}
-                className={`fixed top-16 right-0 bottom-0 z-30 w-[420px] max-w-full shadow-2xl border-l backdrop-blur-xl flex flex-col ${
+                className={`fixed top-16 right-0 bottom-0 z-30 w-[420px] max-w-full shadow-2xl border-l backdrop-blur-xl flex flex-col transition-colors ${
                   workspaceTheme === 'dark' ? 'bg-slate-950/95 border-slate-900 text-white' : 'bg-white/95 border-slate-200 text-slate-900'
                 }`}
               >
@@ -2543,7 +2854,7 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                       <button
                         type="button"
                         onClick={() => setIsHistoryOpen(false)}
-                        className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+                        className="p-1 rounded-lg hover:bg-slate-805/60 text-slate-400 hover:text-white transition-colors"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -2551,20 +2862,20 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
 
                     <div className="space-y-4">
                       {/* Create Snapshot Form */}
-                      <div className="bg-slate-900/30 border border-slate-800/80 p-3.5 rounded-xl space-y-2.5">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Save Checkpoint</span>
+                      <div className="bg-slate-900/30 border border-slate-850 p-4 rounded-2xl space-y-3 shadow-md">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Save Checkpoint</span>
                         <div className="flex gap-2">
                           <input
                             type="text"
-                            placeholder="Snapshot name (e.g. Added certificates)"
+                            placeholder="Checkpoint description..."
                             value={snapshotLabel}
                             onChange={(e) => setSnapshotLabel(e.target.value)}
-                            className="bg-slate-950 text-xs border border-slate-800 rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500 w-full text-white"
+                            className="bg-slate-950/70 text-xs border border-slate-800 rounded-xl px-3.5 py-2 focus:outline-none focus:ring-1 focus:ring-indigo-500 w-full text-white placeholder-slate-600 transition-all"
                           />
                           <button
                             type="button"
                             onClick={handleSaveSnapshot}
-                            className="px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 rounded-lg transition-all shrink-0"
+                            className="px-4 py-2 text-xs font-bold text-white bg-indigo-650 hover:bg-indigo-600 rounded-xl transition-all shadow-md shadow-indigo-600/10 shrink-0 cursor-pointer"
                           >
                             Save
                           </button>
@@ -2577,14 +2888,14 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
                         {(formData.history || []).length === 0 ? (
                           <p className="text-xs text-slate-500 italic py-4">No checkpoints saved yet.</p>
                         ) : (
-                          <div className="relative border-l border-slate-800 pl-4 space-y-3 ml-2">
+                          <div className="relative border-l border-slate-800/80 pl-4 space-y-3.5 ml-2">
                             {(formData.history || []).map((snap: any, index: number) => (
                               <div key={snap.id || index} className="relative group">
                                 <div className="absolute -left-[21px] top-1.5 w-2 h-2 rounded-full bg-indigo-500 border border-slate-950" />
                                 
-                                <div className="flex items-start justify-between gap-3 bg-slate-900/10 hover:bg-slate-900/20 p-2.5 rounded-lg border border-slate-800/60 hover:border-indigo-500/30 transition-all">
+                                <div className="flex items-start justify-between gap-3 bg-slate-900/20 hover:bg-slate-900/40 p-3 rounded-xl border border-slate-850 hover:border-indigo-500/20 transition-all shadow-sm">
                                   <div className="min-w-0">
-                                    <span className="text-xs font-bold text-slate-300 block truncate">{snap.label}</span>
+                                    <span className="text-xs font-bold text-slate-200 block truncate">{snap.label}</span>
                                     <span className="text-[9px] text-slate-500 font-mono mt-0.5 block">{new Date(snap.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
                                   </div>
                                   <div className="flex gap-1.5 shrink-0">
@@ -2615,6 +2926,271 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
               </motion.div>
             )}
           </AnimatePresence>
+
+          {/* ==========================================
+             MOBILE/TABLET RESPONSIVE DRAWER: SECTIONS LIST
+             ========================================== */}
+          <AnimatePresence>
+            {isMobileDrawerOpen && (
+              <>
+                {/* Backdrop */}
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 0.5 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setIsMobileDrawerOpen(false)}
+                  className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
+                />
+                
+                {/* Drawer Content */}
+                <motion.div
+                  initial={{ x: '-100%' }}
+                  animate={{ x: 0 }}
+                  exit={{ x: '-100%' }}
+                  transition={{ type: 'spring', damping: 25, stiffness: 220 }}
+                  className={`fixed top-0 left-0 bottom-0 z-50 w-[280px] max-w-[85vw] shadow-2xl border-r backdrop-blur-xl flex flex-col justify-between lg:hidden ${
+                    workspaceTheme === 'dark' ? 'bg-slate-955/95 border-slate-900 text-white' : 'bg-white/95 border-slate-200 text-slate-950'
+                  }`}
+                >
+                  <div className="p-4 flex-grow flex flex-col overflow-y-auto">
+                    <div className="flex items-center justify-between mb-5 border-b border-slate-805/40 pb-3">
+                      <div className="flex items-center gap-2">
+                        <Sliders className="w-4 h-4 text-indigo-400" />
+                        <h3 className="text-sm font-bold tracking-tight">Sections Menu</h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsMobileDrawerOpen(false)}
+                        className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="mb-4 space-y-1.5 bg-indigo-500/5 border border-indigo-500/10 p-3 rounded-2xl">
+                      <div className="flex justify-between items-center text-[10px] font-bold text-slate-405">
+                        <span>COMPLETION</span>
+                        <span className="text-indigo-400">{getCoreCompletionPercentage()}%</span>
+                      </div>
+                      <div className="h-1.5 bg-slate-850 rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-gradient-to-r from-indigo-500 to-indigo-400"
+                          style={{ width: `${getCoreCompletionPercentage()}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="relative mb-3.5">
+                      <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Search sections..."
+                        value={sectionSearch}
+                        onChange={(e) => setSectionSearch(e.target.value)}
+                        className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-slate-900/30 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors"
+                      />
+                    </div>
+
+                    <DndContext
+                      sensors={dndSensors}
+                      collisionDetection={closestCenter}
+                      onDragEnd={handleSectionDragEnd}
+                    >
+                      <SortableContext 
+                        items={
+                          (formData.sectionOrder || initialOrder).filter(secKey => {
+                            const customSectionsAny = formData.customSections as any;
+                            const label = secKey.startsWith('custom_')
+                              ? (customSectionsAny?.[secKey]?.title || 'Custom Section')
+                              : (sectionLabels[secKey] || secKey);
+                            return label.toLowerCase().includes(sectionSearch.toLowerCase());
+                          })
+                        } 
+                        strategy={verticalListSortingStrategy}
+                      >
+                        <div className="space-y-1">
+                          {(formData.sectionOrder || initialOrder)
+                            .filter(secKey => {
+                              const customSectionsAny = formData.customSections as any;
+                              const label = secKey.startsWith('custom_')
+                                ? (customSectionsAny?.[secKey]?.title || 'Custom Section')
+                                : (sectionLabels[secKey] || secKey);
+                              return label.toLowerCase().includes(sectionSearch.toLowerCase());
+                            })
+                            .map((secKey) => {
+                              const isSelected = activeSection === secKey;
+                              const customSectionsAny = formData.customSections as any;
+                              const label = secKey.startsWith('custom_')
+                                ? (customSectionsAny?.[secKey]?.title || 'Custom Section')
+                                : (sectionLabels[secKey] || secKey);
+                              const isVisible = formData.visibleSections?.[secKey as keyof typeof formData.visibleSections] ?? true;
+                              const complete = secKey.startsWith('custom_')
+                                ? !!(customSectionsAny?.[secKey]?.items?.length > 0)
+                                : isSectionComplete(secKey);
+
+                              return (
+                                <SortableSectionItem
+                                  key={secKey}
+                                  secKey={secKey}
+                                  label={label}
+                                  isSelected={isSelected}
+                                  isVisible={isVisible}
+                                  complete={complete}
+                                  theme={workspaceTheme}
+                                  onSelect={() => {
+                                    setActiveSection(secKey);
+                                    setIsMobileDrawerOpen(false);
+                                  }}
+                                  onToggleVisibility={() => {
+                                    setValue(`visibleSections.${secKey as keyof typeof formData.visibleSections}`, !isVisible);
+                                    toast.info(`${label} visibility updated!`);
+                                  }}
+                                  onDelete={secKey !== 'personalInfo' ? () => handleDeleteSection(secKey) : undefined}
+                                />
+                              );
+                            })}
+                        </div>
+                      </SortableContext>
+                    </DndContext>
+
+                    <div className="relative mt-4">
+                      <button
+                        type="button"
+                        onClick={() => setIsAddSectionMenuOpen(!isAddSectionMenuOpen)}
+                        className={`w-full flex items-center justify-center gap-1.5 py-2 text-xxs font-bold uppercase tracking-wider rounded-xl border transition-all ${
+                          workspaceTheme === 'dark'
+                            ? 'border-dashed border-slate-805 text-slate-400 hover:border-indigo-500/50 hover:text-indigo-400 bg-slate-950 hover:bg-indigo-950/10'
+                            : 'border-dashed border-slate-205 text-slate-505 hover:border-indigo-500/50 hover:text-indigo-650 bg-white hover:bg-indigo-50/10'
+                        }`}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Add Section
+                      </button>
+                      {isAddSectionMenuOpen && (
+                        <div className={`absolute bottom-full left-0 mb-2 w-full rounded-2xl shadow-2xl border p-1.5 z-50 animate-fade-in ${
+                          workspaceTheme === 'dark' ? 'bg-slate-900 border-slate-800 text-white' : 'bg-white border-slate-200 text-slate-900'
+                        }`}>
+                          <div className="px-2.5 py-1.5 border-b border-slate-800/40 mb-1">
+                            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Available Sections</span>
+                          </div>
+                          <div className="max-h-40 overflow-y-auto space-y-0.5 custom-scrollbar">
+                            {allStandardSections
+                              .filter(sec => !formData.sectionOrder?.includes(sec.key))
+                              .map((sec) => (
+                                <button
+                                  key={sec.key}
+                                  type="button"
+                                  onClick={() => {
+                                    handleAddStandardSection(sec.key);
+                                    setIsMobileDrawerOpen(false);
+                                  }}
+                                  className={`w-full text-left block px-3 py-1.5 text-xs rounded-xl transition-all font-semibold ${
+                                    workspaceTheme === 'dark'
+                                      ? 'text-slate-350 hover:bg-slate-800 hover:text-white'
+                                      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'
+                                  }`}
+                                >
+                                  {sec.label}
+                                </button>
+                              ))}
+                            
+                            <button
+                              type="button"
+                              onClick={() => {
+                                handleAddCustomSection();
+                                setIsMobileDrawerOpen(false);
+                              }}
+                              className={`w-full text-left block px-3 py-1.5 text-xs rounded-xl transition-all font-bold text-indigo-400 hover:bg-indigo-500/10`}
+                            >
+                              + Custom Section
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className={`p-4 border-t ${workspaceTheme === 'dark' ? 'border-slate-900' : 'border-slate-200'}`}>
+                    <div className="flex items-center justify-between text-xxs text-slate-500">
+                      <span>Auto Save Enabled</span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                    </div>
+                  </div>
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
+
+          {/* ==========================================
+             MOBILE/TABLET RESPONSIVE MODAL: LIVE PREVIEW
+             ========================================== */}
+          <AnimatePresence>
+            {isMobilePreviewOpen && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="fixed inset-0 z-50 md:hidden bg-slate-950/95 backdrop-blur-md flex flex-col"
+              >
+                {/* Header controls inside mobile modal */}
+                <div className="h-16 flex items-center justify-between px-4 border-b border-slate-900 bg-slate-950/80 sticky top-0 z-10">
+                  <div className="flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-indigo-400" />
+                    <h3 className="text-sm font-bold text-white">Live Resume Preview</h3>
+                  </div>
+                  
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleExportPdf}
+                      className="p-1.5 bg-indigo-600 hover:bg-indigo-550 rounded-xl text-white font-bold text-xs flex items-center gap-1 shadow-md"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>PDF</span>
+                    </button>
+                    
+                    <button
+                      type="button"
+                      onClick={() => setIsMobilePreviewOpen(false)}
+                      className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Preview Canvas Area */}
+                <div className="flex-grow overflow-y-auto p-4 flex flex-col items-center justify-start gap-4">
+                  {/* Quick style change for mobile */}
+                  <div className="w-full max-w-[600px] bg-slate-900 border border-slate-800 p-3 rounded-2xl flex items-center justify-between gap-3 shadow-md">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Style:</span>
+                    <select
+                      value={formData.templateId}
+                      onChange={(e) => {
+                        setValue('templateId', e.target.value as any);
+                        toast.success(`Style updated to: ${e.target.value}`);
+                      }}
+                      className="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none"
+                    >
+                      <option value="ats">ATS Friendly</option>
+                      <option value="tech">Developer & Tech</option>
+                      <option value="executive">Executive Portfolio</option>
+                      <option value="modern">Modern Design</option>
+                      <option value="minimal">Minimalist Clean</option>
+                      <option value="creative">Creative Accent</option>
+                      <option value="modern-minimalist">Minimalist (Legacy)</option>
+                      <option value="professional">Professional (Legacy)</option>
+                    </select>
+                  </div>
+
+                  <div className="w-full max-w-[600px] paper-shadow border border-slate-900 rounded-xl bg-white overflow-hidden">
+                    <LivePreview data={formData} />
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
 
           {/* ==========================================
              FLOATING COMMAND PALETTE
@@ -2660,6 +3236,17 @@ function BuilderWorkspace({ resumeId, initialData, userEmail, profile }: Builder
 /* ==========================================================================
    SORTABLE SECTION ITEM COMPONENT FOR SIDEBAR
    ========================================================================== */
+const sectionIcons: Record<string, React.ComponentType<any>> = {
+  personalInfo: Sliders,
+  summary: Sparkles,
+  workExperience: Briefcase,
+  education: GraduationCap,
+  projects: FolderGit2,
+  skills: Code,
+  certificates: Award,
+  achievements: Trophy,
+};
+
 interface SortableSectionProps {
   secKey: string;
   label: string;
@@ -2670,6 +3257,7 @@ interface SortableSectionProps {
   onSelect: () => void;
   onToggleVisibility: () => void;
   onDelete?: () => void;
+  collapsed?: boolean;
 }
 
 function SortableSectionItem({
@@ -2681,7 +3269,8 @@ function SortableSectionItem({
   theme,
   onSelect,
   onToggleVisibility,
-  onDelete
+  onDelete,
+  collapsed = false
 }: SortableSectionProps) {
   const {
     attributes,
@@ -2698,16 +3287,46 @@ function SortableSectionItem({
     opacity: isDragging ? 0.5 : 1,
   };
 
+  const IconComponent = sectionIcons[secKey] || FileText;
+
+  if (collapsed) {
+    return (
+      <div
+        ref={setNodeRef}
+        style={style}
+        className={`relative flex flex-col items-center justify-center rounded-xl w-11 h-11 transition-all border group cursor-pointer ${
+          isSelected
+            ? 'bg-indigo-600/20 border-indigo-500/50 text-indigo-400 font-bold shadow-md shadow-indigo-650/10'
+            : theme === 'dark'
+            ? 'border-transparent text-slate-400 hover:text-white hover:bg-slate-900/55'
+            : 'border-transparent text-slate-650 hover:text-slate-950 hover:bg-slate-100'
+        } ${!isVisible ? 'opacity-35' : ''}`}
+        title={label}
+        onClick={onSelect}
+      >
+        <IconComponent className="w-4 h-4 shrink-0" />
+        
+        {complete && (
+          <div className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+        )}
+        
+        <div className="absolute left-full ml-2 px-2 py-1 bg-slate-950 text-slate-200 text-[10px] rounded border border-slate-900 whitespace-nowrap opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity z-50 shadow-xl font-medium">
+          {label}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       ref={setNodeRef}
       style={style}
       className={`group flex items-center justify-between rounded-xl px-2.5 py-2 transition-all border ${
         isSelected
-          ? 'bg-indigo-600/15 border-indigo-500/40 text-indigo-400 font-bold'
+          ? 'bg-indigo-600/15 border-indigo-500/40 text-indigo-400 font-bold shadow-sm shadow-indigo-650/5'
           : theme === 'dark'
           ? 'border-transparent text-slate-400 hover:text-white hover:bg-slate-900/50'
-          : 'border-transparent text-slate-600 hover:text-slate-950 hover:bg-slate-100'
+          : 'border-transparent text-slate-650 hover:text-slate-950 hover:bg-slate-100'
       } ${!isVisible ? 'opacity-40' : ''}`}
     >
       <div className="flex items-center gap-2 flex-grow min-w-0">
@@ -2715,21 +3334,22 @@ function SortableSectionItem({
         <div
           {...attributes}
           {...listeners}
-          className="cursor-grab active:cursor-grabbing text-slate-600 group-hover:text-slate-400 p-0.5"
+          className="cursor-grab active:cursor-grabbing text-slate-650 group-hover:text-slate-400 p-0.5"
         >
           <GripVertical className="w-3.5 h-3.5" />
         </div>
         <button
           type="button"
           onClick={onSelect}
-          className="flex-grow text-left text-xs font-semibold truncate flex items-center gap-1.5"
+          className="flex-grow text-left text-xs font-semibold truncate flex items-center gap-2"
         >
-          {label}
+          <IconComponent className={`w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-indigo-400' : 'text-slate-500'}`} />
+          <span className="truncate">{label}</span>
           {complete && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
         </button>
       </div>
 
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
         {/* Toggle eye */}
         <button
           type="button"

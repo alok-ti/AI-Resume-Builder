@@ -3,15 +3,21 @@ import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import { DashboardListClient } from './dashboard-list-client';
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const resolvedParams = await searchParams;
+  const initialTab = resolvedParams.tab;
   const supabase = await createClient();
 
+  // 1. Verify User Authentication is available
   const {
     data: { user },
     error: authError,
   } = await supabase.auth.getUser();
 
-  // 1. Verify User Authentication is available
   if (authError || !user) {
     console.error('User Authentication Session check failed:', authError);
     redirect('/login');
@@ -53,6 +59,7 @@ export default async function DashboardPage() {
       resumes={rawResumes || []}
       profile={profile}
       userEmail={user.email}
+      initialTab={initialTab}
     />
   );
 }
